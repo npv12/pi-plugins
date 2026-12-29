@@ -1,0 +1,6 @@
+[submodule "pi-claude-code"]
+	path = pi-claude-code
+	url = https://github.com/earendil-works/pi-claude-code.git
+[submodule "pi-subagents"]
+	path = pi-subagents
+	url = https://github.com/tintinweb/pi-subagents.git
