@@ -3,14 +3,8 @@ import { truncateToWidth } from "@earendil-works/pi-tui";
 
 import type { Link, LinkState, Service } from "../../../../pi-links/src/api.ts";
 import type { App } from "../../app/app.ts";
-import {
-  Button,
-  DEFAULT_BUTTON_OPTIONS,
-  type Element,
-  Fg,
-  paintHex,
-} from "../../kit/index.ts";
-import { listSection } from "./list.ts";
+import { listSection } from "../../app/list.ts";
+import { Button, type Element, Fg, paintHex } from "../../kit/index.ts";
 
 interface Mark {
   icon: string;
@@ -89,7 +83,6 @@ export function skillsSection(app: App): Element {
 /** Opens the changes, instructions and plugins. */
 export const moreDetailsButton = ({ getTheme, actions }: App): Element =>
   new Button(getTheme, {
-    ...DEFAULT_BUTTON_OPTIONS,
     label: "More details",
     onPress: () => actions.showDetails(),
   });

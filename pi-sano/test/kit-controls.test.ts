@@ -5,7 +5,6 @@ import test from "node:test";
 import {
   Button,
   Columns,
-  DEFAULT_BUTTON_OPTIONS,
   Field,
   Paragraph,
   Rows,
@@ -71,7 +70,6 @@ test("Columns share the width, center the lower one, and place the mouse", () =>
     },
     {
       child: new Button(getTheme, {
-        ...DEFAULT_BUTTON_OPTIONS,
         label: "◑",
         onPress: () => pressed.push("dial"),
       }),

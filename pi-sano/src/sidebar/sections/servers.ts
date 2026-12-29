@@ -2,9 +2,9 @@
 import type { ThemeColor } from "@earendil-works/pi-coding-agent";
 
 import type { App } from "../../app/app.ts";
+import { listSection } from "../../app/list.ts";
 import type { Server } from "../../data/servers.ts";
 import { type Element, Fg, spread } from "../../kit/index.ts";
-import { listSection } from "./list.ts";
 
 const STATES: Record<Server["state"], { word: string; color: ThemeColor }> = {
   connected: { word: "Connected", color: Fg.Success },

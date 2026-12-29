@@ -1,11 +1,5 @@
 export { Body } from "./body.ts";
-export {
-  Button,
-  ButtonTone,
-  DEFAULT_BUTTON_OPTIONS,
-  type ButtonOptions,
-} from "./button.ts";
-export { Card, DEFAULT_CARD_OPTIONS, type CardOptions } from "./card.ts";
+export { Button, type ButtonOptions } from "./button.ts";
 export { Dialog, type DialogOptions } from "./dialog.ts";
 export { Grip, type GripOptions } from "./grip.ts";
 export { Header, type HeaderOptions } from "./header.ts";

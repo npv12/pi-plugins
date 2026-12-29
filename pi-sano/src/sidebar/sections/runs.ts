@@ -1,5 +1,6 @@
 /** Work that goes on beside the chat: what is active, and what is done. */
 import type { App } from "../../app/app.ts";
+import { firstRows, moreButton } from "../../app/list.ts";
 import { cleanLine } from "../../core/format.ts";
 import {
   Body,
@@ -13,7 +14,6 @@ import {
   spread,
 } from "../../kit/index.ts";
 import { type State, runIcon, runTime } from "../../subagents/state.ts";
-import { firstRows, moreButton } from "./list.ts";
 
 type Shown = "active" | "inactive";
 
@@ -34,8 +34,8 @@ export function runsSection(app: App, options: RunsOptions): Element {
   const { getTheme } = app;
   const { title, getActive, getInactive, onOpen, isVisible } = options;
   let shown: Shown = "active";
-  const listed = () =>
-    shown === "active" ? firstRows(app, title, getActive()) : getInactive();
+  const all = () => (shown === "active" ? getActive() : getInactive());
+  const listed = () => firstRows(app, title, all());
 
   const tabs = new Switch<Shown>(getTheme, {
     options: [
@@ -67,9 +67,7 @@ export function runsSection(app: App, options: RunsOptions): Element {
       new Header(getTheme, { title }),
       tabs,
       new Body([rows, nothing]),
-      moreButton(app, title, () =>
-        shown === "active" ? getActive().length : 0
-      ),
+      moreButton(app, title, () => all().length),
     ],
     { gap: 1, isVisible }
   );

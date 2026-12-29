@@ -4,6 +4,7 @@ import { visibleWidth } from "@earendil-works/pi-tui";
 
 import type { GitFile } from "../../../pi-git/src/api.ts";
 import type { App } from "../app/app.ts";
+import { fullList } from "../app/list.ts";
 import { shortPath } from "../core/format.ts";
 import type { Plugin } from "../data/plugins.ts";
 import {
@@ -15,7 +16,6 @@ import {
   fitPath,
   spread,
 } from "../kit/index.ts";
-import { fullList } from "../sidebar/sections/list.ts";
 import { markdownPage } from "./read.ts";
 
 export function detailsPage(

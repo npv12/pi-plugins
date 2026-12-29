@@ -1,24 +1,15 @@
 /** A command in the background: how it goes, and its output as it comes. */
 import type { App } from "../app/app.ts";
 import { clean, cleanLine } from "../core/format.ts";
-import {
-  Button,
-  ButtonTone,
-  DEFAULT_BUTTON_OPTIONS,
-  Fg,
-  type Page,
-  Paragraph,
-  Stack,
-} from "../kit/index.ts";
+import { Button, Fg, type Page, Paragraph, Stack } from "../kit/index.ts";
 import { runTime, runWord } from "../subagents/state.ts";
 
 export function shellPage(app: App, id: string, onStop: () => void): Page {
   const { getTheme, sources } = app;
   const find = () => sources.shells.data?.shells.find((it) => it.id === id);
   const stop = new Button(getTheme, {
-    ...DEFAULT_BUTTON_OPTIONS,
     label: "Stop",
-    tone: ButtonTone.Danger,
+    danger: true,
     onPress: onStop,
   });
   const text = new Paragraph(() => {

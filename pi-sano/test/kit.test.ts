@@ -14,9 +14,6 @@ import test from "node:test";
 import {
   Body,
   Button,
-  Card,
-  DEFAULT_BUTTON_OPTIONS,
-  DEFAULT_CARD_OPTIONS,
   Dialog,
   Grip,
   Header,
@@ -59,11 +56,10 @@ test("paintBg restores parent background after both full resets and nested backg
   assert.ok(painted.endsWith("\x1b[49m"));
 });
 
-test("Button handles keyboard press, click, hover, and disabled state", () => {
+test("Button handles keyboard press, click and hover", () => {
   const theme = fakeTheme();
   let clicks = 0;
   const button = new Button(() => theme, {
-    ...DEFAULT_BUTTON_OPTIONS,
     label: "Save",
     onPress: () => clicks++,
   });
@@ -73,10 +69,8 @@ test("Button handles keyboard press, click, hover, and disabled state", () => {
   assert.equal(visibleWidth(idle[0]!), 12);
   assert.equal(stripTerminalSequences(idle[0]!), "    Save    ");
 
-  // Keyboard Enter and Space both press the button.
-  button.handleInput("\r");
-  button.handleInput(" ");
-  assert.equal(clicks, 2);
+  button.stops()[0]!.press();
+  assert.equal(clicks, 1);
 
   // Mouse hover changes styling; leave() clears it.
   const move = button.handleMouse(
@@ -91,16 +85,7 @@ test("Button handles keyboard press, click, hover, and disabled state", () => {
   // Left click presses; right click is ignored.
   button.handleMouse(mouse({ type: "click", button: "left", x: 3 }));
   button.handleMouse(mouse({ type: "click", button: "right", x: 3 }));
-  assert.equal(clicks, 3);
-
-  // Disabled ignores both keyboard and mouse.
-  button.setDisabled(true);
-  button.handleInput("\r");
-  assert.equal(
-    button.handleMouse(mouse({ type: "click", button: "left", x: 3 })),
-    undefined
-  );
-  assert.equal(clicks, 3);
+  assert.equal(clicks, 2);
 });
 
 test("Header draws title with optional right-aligned › action", () => {
@@ -131,55 +116,6 @@ test("Header draws title with optional right-aligned › action", () => {
   aside = "after this run";
   assert.equal(drawn(16), "Model  after ...");
   assert.equal(drawn(5), "Model");
-});
-
-test("Card renders exact widths in bordered & surface modes and translates child mouse coordinates", () => {
-  const theme = fakeTheme();
-  let pressed = 0;
-  const header = new Header(() => theme, { title: "Confirm" });
-  const ok = new Button(() => theme, {
-    ...DEFAULT_BUTTON_OPTIONS,
-    label: "OK",
-    onPress: () => pressed++,
-  });
-  const note: Component = { render: () => ["Details"], invalidate() {} };
-
-  const card = new Card(() => theme, {
-    bordered: true,
-    children: [header, note, ok],
-  });
-
-  const lines = card.render(30);
-  // Layout (PADDING_Y = 1, GAP = 1):
-  // y=0: top border ╭───╮
-  // y=1: top padding
-  // y=2: header ("Confirm")
-  // y=3: gap
-  // y=4: note ("Details")
-  // y=5: gap
-  // y=6: button ("OK")
-  // y=7: bottom padding
-  // y=8: bottom border ╰───╯
-  assert.equal(lines.length, 9);
-  for (const line of lines) assert.equal(visibleWidth(line), 30);
-  assert.ok(stripTerminalSequences(lines[0]!).startsWith("╭"));
-  assert.ok(stripTerminalSequences(lines[8]!).startsWith("╰"));
-
-  // Clicking border/padding outside inner content does nothing.
-  assert.equal(card.handleMouse(mouse({ x: 0, y: 6 })), undefined);
-  assert.equal(card.handleMouse(mouse({ x: 2, y: 6 })), undefined);
-  assert.equal(pressed, 0);
-
-  // Clicking inside button row (insetX = 1 border + 2 padding = 3) triggers button.
-  card.handleMouse(mouse({ x: 5, y: 6 }));
-  assert.equal(pressed, 1);
-
-  // Surface mode (bordered: false) also holds exact width invariant.
-  const surface = new Card(() => theme, {
-    ...DEFAULT_CARD_OPTIONS,
-    children: [header, note],
-  });
-  for (const line of surface.render(24)) assert.equal(visibleWidth(line), 24);
 });
 
 test("Grip follows the mouse only while the left button drags it", () => {
@@ -219,7 +155,6 @@ function openTabs() {
   let active: "one" | "two" = "one";
   let pressed = 0;
   const button = new Button(() => theme, {
-    ...DEFAULT_BUTTON_OPTIONS,
     label: "Go",
     onPress: () => pressed++,
   });
@@ -440,7 +375,6 @@ test("Body indents its children and passes them the mouse", () => {
   const theme = fakeTheme();
   let pressed = 0;
   const button = new Button(() => theme, {
-    ...DEFAULT_BUTTON_OPTIONS,
     label: "Go",
     onPress: () => pressed++,
   });
@@ -470,7 +404,6 @@ function openDialog(count: number) {
   const opened: string[] = [];
   let closed = 0;
   const go = new Button(() => theme, {
-    ...DEFAULT_BUTTON_OPTIONS,
     label: "Go",
     onPress: () => opened.push("Go"),
   });

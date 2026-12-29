@@ -1,10 +1,7 @@
 /** A section that shows its first few rows, with a button for the rest. */
-import type { App } from "../../app/app.ts";
-import { toggleExpanded } from "../../app/app.ts";
 import {
   Body,
   Button,
-  DEFAULT_BUTTON_OPTIONS,
   type Element,
   Fg,
   Header,
@@ -12,7 +9,9 @@ import {
   type Row,
   Rows,
   Stack,
-} from "../../kit/index.ts";
+} from "../kit/index.ts";
+import type { App } from "./app.ts";
+import { toggleExpanded } from "./app.ts";
 
 const FIRST_ROWS = 5;
 
@@ -74,7 +73,6 @@ export function moreButton(
   getTotal: () => number
 ): Element {
   const button = new Button(app.getTheme, {
-    ...DEFAULT_BUTTON_OPTIONS,
     label: () =>
       app.expanded.has(key)
         ? "View less"

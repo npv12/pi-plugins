@@ -5,7 +5,6 @@ import {
   Body,
   Button,
   Columns,
-  DEFAULT_BUTTON_OPTIONS,
   type Element,
   Header,
   Rows,
@@ -56,7 +55,6 @@ export function contextSection(app: App): Element {
   const buttons = new Columns([
     {
       child: new Button(getTheme, {
-        ...DEFAULT_BUTTON_OPTIONS,
         label: "Details",
         onPress: actions.showContext,
       }),
@@ -64,7 +62,6 @@ export function contextSection(app: App): Element {
     },
     {
       child: new Button(getTheme, {
-        ...DEFAULT_BUTTON_OPTIONS,
         label: () => {
           if (app.compacting) return "Compacting";
           return app.pending.compact ? "Compact queued" : "Compact";
