@@ -4,10 +4,12 @@ A calm fullscreen UI for [Pi](https://pi.dev). It is the only plugin here that d
 
 - **Tool calls** collapse into one box: `Read 3 files · ran 2 commands`. Click it to open, and click a row for the full call. Edits, memory, scripts, images and finished subagents are named in the same way.
 - **Sidebar** with three tabs. Drag its left edge to resize it. It hides below 96 columns.
-  - **Overview:** context with speed and cost, model, quota and subagents.
+  - **Overview:** context with speed and cost, model, quota, subagents and shells.
   - **Activity:** the recap, then what was done for each prompt. Type to search names, paths, commands and output. "failed" finds failures.
   - **Resources:** links, loaded skills and MCP servers. **More details** opens the changed files, instruction files and plugins.
 - **Subagents** open over the whole screen, with a box to steer them.
+- **Shells** in the background open in a popup with their output and a Stop button.
+- **Footer:** click the eye for the transcript, the cup to keep the Mac awake, and the last icon for the sidebar.
 - **Model and Compact** can be used during a run. They apply when it ends.
 - **Thinking** is changed with Pi's own shortcut, `Shift+Tab`. The footer shows the level.
 
@@ -20,7 +22,7 @@ A calm fullscreen UI for [Pi](https://pi.dev). It is the only plugin here that d
 | `↑` `↓` `Enter` | Move and press, in the sidebar and in popups |
 | `Tab` or `←` `→` | Change tab |
 | `Ctrl+Shift+V` | Switch the transcript: low, medium, full |
-| `Ctrl+O` | Open or close all tool calls |
+| `Ctrl+Shift+O` | Open or close all tool calls |
 | `Esc` or a click outside | Close a popup |
 
 ## Data from other plugins
@@ -34,6 +36,8 @@ A section is hidden when its plugin is not installed.
 | `pi-context` | Cache hit, speed, cost, context details, loaded skills, instruction files |
 | `pi-quota` | Quota |
 | `pi-recap` | Recap |
+| `pi-shells` | Shells |
+| `pi-caffeinate` | The cup in the footer |
 | `@tintinweb/pi-subagents` | Subagents |
 
 They answer over Pi's event bus with plain data, and pi-sano decides how it looks. Only their types are imported.

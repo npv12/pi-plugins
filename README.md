@@ -12,9 +12,12 @@ Plugins for the Pi coding agent. Each folder is a Pi package of its own, with it
 | `pi-links` | GitHub, Jira, Linear and Notion links from the conversation |
 | `pi-recap` | A one-sentence recap of what the agent has been doing |
 | `pi-quota` | What is left of each provider's plan |
+| `pi-shells` | Moves slow commands to the background |
+| `pi-stash` | Puts what you typed aside, and brings it back |
+| `pi-caffeinate` | Keeps the Mac awake |
 | `pi-memory` | Memory across sessions in Markdown files: a `memory` tool, and the profile files in the system prompt |
 
-`pi-context`, `pi-git`, `pi-links`, `pi-recap` and `pi-quota` have no UI and tell the model nothing. They serve plain data over Pi's event bus, described in each `src/api.ts`. `pi-sano` shows it, and hides the section of a plugin that is not installed.
+`pi-context`, `pi-git`, `pi-links`, `pi-recap`, `pi-quota` and `pi-caffeinate` have no UI and tell the model nothing. They and `pi-shells` serve plain data over Pi's event bus, described in each `src/api.ts`. `pi-sano` shows it, and hides the section of a plugin that is not installed.
 
 ## Other people's
 
@@ -47,7 +50,7 @@ To try one without linking it: `pi -e ./pi-sano`.
 
 ## Working on them
 
-- Only `pi-sano` draws, and it adds nothing to the model's context. Only `pi-memory` has a tool.
+- Only `pi-sano` draws, and it adds nothing to the model's context. Only `pi-memory` adds a tool, and `pi-shells` replaces `bash`.
 - Prefer Pi's public extension API. What relies on its private code is in `pi-sano/src/host`.
 - Avoid runtime dependencies. Pi's own packages are peer dependencies.
 - Run `npm test` in the plugin's folder before committing. The tests expect Pi from Homebrew.

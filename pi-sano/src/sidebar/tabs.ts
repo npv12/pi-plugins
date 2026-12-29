@@ -12,6 +12,7 @@ import {
   serversSection,
   skillsSection,
 } from "./sections/resources.ts";
+import { shellsSection } from "./sections/shells.ts";
 import { subagentsSection } from "./sections/subagents.ts";
 
 export function sidebarTabs(app: App): KitTab<Tab>[] {
@@ -24,6 +25,7 @@ export function sidebarTabs(app: App): KitTab<Tab>[] {
         modelSection(app),
         quotaSection(app),
         subagentsSection(app),
+        shellsSection(app),
       ],
     },
     { id: Tabs.Activity, title: "Activity", ...activityTab(app) },

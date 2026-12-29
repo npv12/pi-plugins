@@ -8,11 +8,13 @@ import {
 import type { EditorTheme, TUI } from "@earendil-works/pi-tui";
 import { join } from "node:path";
 
+import type { Caffeinate } from "../../../pi-caffeinate/src/api.ts";
 import type { Context } from "../../../pi-context/src/api.ts";
 import type { Git } from "../../../pi-git/src/api.ts";
 import type { Links } from "../../../pi-links/src/api.ts";
 import type { Quota } from "../../../pi-quota/src/api.ts";
 import type { Recap } from "../../../pi-recap/src/api.ts";
+import type { Shells } from "../../../pi-shells/src/api.ts";
 import {
   type Config,
   TRANSCRIPT_MODES,
@@ -171,6 +173,8 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
     context: new Source<Context>(pi.events, "context", render),
     quota: new Source<Quota>(pi.events, "quota", render, QUOTA_TIMEOUT_MS),
     recap: new Source<Recap>(pi.events, "recap", render),
+    shells: new Source<Shells>(pi.events, "shells", render),
+    caffeinate: new Source<Caffeinate>(pi.events, "caffeinate", render),
   };
   const runs = new Runs(pi.events, render);
 
@@ -259,6 +263,7 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
         footerData,
         onBranchChange: render,
         onCycleMode: () => setMode(cycle(TRANSCRIPT_MODES, config.mode)),
+        onToggleAwake: () => void sources.caffeinate.refresh("toggle"),
         onToggleSidebar: toggleSidebar,
         getState: () => ({
           cwd: ctx?.cwd ?? "",
@@ -267,6 +272,7 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
           thinkingLevel: ctx?.thinkingLevel ?? "off",
           changedFiles: sources.git.data?.repository?.files.length,
           mode: config.mode,
+          awake: sources.caffeinate.data?.on,
           sidebarVisible: canDock(),
         }),
       });

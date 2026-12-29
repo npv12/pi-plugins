@@ -16,6 +16,7 @@ import { attachApp } from "../src/app/lifecycle.ts";
 import type { Config } from "../src/core/config.ts";
 import { subagentReports } from "../src/integrations/pi-subagents/reports.ts";
 import { Fg, type TabGroup } from "../src/kit/index.ts";
+import { shellReports } from "../src/transcript/shell-reports.ts";
 import { fakeTheme, mouse } from "./helpers.ts";
 
 export function fakeViewportTui(chat: Component, columns = 140) {
@@ -168,7 +169,7 @@ export function openApp({
     ...more,
   };
 
-  attachApp(pi, { configPath, reports: [subagentReports] });
+  attachApp(pi, { configPath, reports: [subagentReports, shellReports] });
   handlers.get("session_start")!({}, session);
   const tabs = () => {
     const root = fake.getLayoutRoot() as Container;

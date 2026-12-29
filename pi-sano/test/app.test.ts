@@ -209,6 +209,7 @@ test("Footer reads branch from footerData, cleans up listener on dispose, drops 
   let branchRenders = 0;
   let cycled = 0;
   let toggled = 0;
+  let awake: boolean | undefined;
 
   const footerData: ReadonlyFooterDataProvider = {
     getGitBranch: () => branch,
@@ -227,6 +228,7 @@ test("Footer reads branch from footerData, cleans up listener on dispose, drops 
     footerData,
     onBranchChange: () => branchRenders++,
     onCycleMode: () => cycled++,
+    onToggleAwake: () => (awake = !awake),
     onToggleSidebar: () => toggled++,
     getState: () => ({
       cwd: "/work/my-project",
@@ -234,6 +236,7 @@ test("Footer reads branch from footerData, cleans up listener on dispose, drops 
       reasoning: true,
       thinkingLevel: "high",
       mode: TranscriptMode.Low,
+      awake,
       sidebarVisible: false,
       changedFiles: 3,
     }),
@@ -273,6 +276,15 @@ test("Footer reads branch from footerData, cleans up listener on dispose, drops 
   assert.equal(cycled, 1);
   footer.handleMouse(mouse({ x: 80 - COMPOSER_SIDE - 1, width: 80 }));
   assert.equal(toggled, 1);
+
+  // The cup is only there when the computer can be kept awake.
+  const cup = "\uF0F4";
+  assert.ok(!line.includes(cup));
+  awake = false;
+  const cupX = stripTerminalSequences(footer.render(80)[0]!).indexOf(cup);
+  footer.handleMouse(mouse({ x: cupX, width: 80 }));
+  assert.equal(awake, true);
+  assert.ok(footer.render(80)[0]!.includes(theme.fg("accent", cup)));
 });
 
 test("attachApp tracks live theme switches, flushes pending config save, and restores UI hooks on close", () => {

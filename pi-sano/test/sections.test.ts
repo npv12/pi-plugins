@@ -164,6 +164,37 @@ test("subagents are listed by whether they still work", async () => {
   app.close();
 });
 
+test("shells are listed like subagents, and open with their output", async () => {
+  const shell = (id: number, status: string) => ({
+    id: String(id),
+    command: `make ${id}\nmore`,
+    status,
+    startedAt: id * 1000,
+    completedAt: status === "running" ? undefined : id * 1000 + 5000,
+    output: `built ${id}`,
+  });
+  const app = openApp({
+    served: {
+      "shells:rpc:get": { shells: [shell(2, "running"), shell(1, "error")] },
+      "shells:rpc:stop": {},
+    },
+  });
+  await settle();
+  const text = () => app.shown().join("\n");
+  assert.match(text(), /Shells\n\n +Active 1 +Inactive 1\n\n {2}◌ make 2/);
+  app.click("make 2");
+  await settle();
+  assert.match(app.dialog()!, /Stop[^]+running[^]+more[^]+built 2/);
+  app.type("\x1b[B");
+  app.type("\r");
+  await settle();
+  assert.deepEqual(app.requests.at(-1), ["shells:rpc:stop", { id: "2" }]);
+  app.emit("shells:changed", { shells: [shell(2, "stopped")] });
+  assert.doesNotMatch(app.dialog()!, /Stop\b/);
+  assert.match(app.dialog()!, /stopped 5\.0s/);
+  app.close();
+});
+
 const recap: Recap = {
   text: "It fixed the login.",
   writing: false,

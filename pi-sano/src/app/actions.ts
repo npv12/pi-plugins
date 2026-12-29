@@ -15,6 +15,7 @@ import { pickModel } from "../dialogs/model-picker.ts";
 import { quotaPage } from "../dialogs/quota.ts";
 import { markdownPage, read } from "../dialogs/read.ts";
 import { recapsPage } from "../dialogs/recaps.ts";
+import { shellPage } from "../dialogs/shell.ts";
 import { openScreen } from "../host/open-dialog.ts";
 import { openImages, openOutside } from "../host/open-outside.ts";
 import { runIdOf } from "../integrations/pi-subagents/runs.ts";
@@ -99,6 +100,12 @@ export function createActions(
         read(ui, () => markdownPage("Thinking", thought))
       ),
     showRun: (id) => void attempt((session) => showRun(session, id)),
+    showShell: (id) =>
+      void attempt(({ ui }) => {
+        const { shells } = app.sources;
+        const stop = () => void attempt(() => shells.request("stop", { id }));
+        return read(ui, () => shellPage(app, id, stop));
+      }),
     showDetails: () =>
       void attempt(({ ui }) =>
         read(ui, (open) => {

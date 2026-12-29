@@ -1,11 +1,13 @@
 /** What every part of the sidebar and the popups can see and do. `lifecycle.ts` builds the one instance. */
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 
+import type { Caffeinate } from "../../../pi-caffeinate/src/api.ts";
 import type { Context } from "../../../pi-context/src/api.ts";
 import type { Git } from "../../../pi-git/src/api.ts";
 import type { Links } from "../../../pi-links/src/api.ts";
 import type { Quota } from "../../../pi-quota/src/api.ts";
 import type { Recap } from "../../../pi-recap/src/api.ts";
+import type { Shells } from "../../../pi-shells/src/api.ts";
 import type { Config } from "../core/config.ts";
 import type { Plugin } from "../data/plugins.ts";
 import type { Source } from "../data/source.ts";
@@ -28,6 +30,8 @@ export interface Sources {
   context: Source<Context>;
   quota: Source<Quota>;
   recap: Source<Recap>;
+  shells: Source<Shells>;
+  caffeinate: Source<Caffeinate>;
 }
 
 export interface App {
@@ -60,6 +64,7 @@ export interface Actions {
   showThought(thought: string): void;
   /** Opens a subagent over the whole screen. */
   showRun(id: string): void;
+  showShell(id: string): void;
   /** Changes, instructions and plugins. */
   showDetails(): void;
   openLink(url: string): void;
