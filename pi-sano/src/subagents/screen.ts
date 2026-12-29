@@ -2,6 +2,7 @@
 import {
   type Component,
   type Focusable,
+  type Markdown,
   type TUI,
   type TuiMouseEvent,
   type TuiMouseEventResult,
@@ -44,6 +45,7 @@ export class RunScreen implements Component, Focusable {
   private readonly close: () => void;
   private readonly messages: () => Messages;
   private readonly opened = new Set<string>();
+  private drawn = new WeakMap<object, Markdown>();
   /** Messages it has not read yet. */
   private sent: Array<{ text: string; after: number }> = [];
   private problem = "";
@@ -55,6 +57,8 @@ export class RunScreen implements Component, Focusable {
   /** Stays at the newest line until you scroll up. */
   private following = true;
   private stopAt = 0;
+  /** Where the text box is. No height when it is hidden. */
+  private box = { top: 0, height: 0 };
   private width = 0;
 
   constructor(
@@ -71,15 +75,23 @@ export class RunScreen implements Component, Focusable {
     this.close = close;
     this.messages = conversation(run);
     composer.onSubmit = (text) => void this.steer(text.trim());
-    composer.onEscape = () =>
-      composer.getText() ? composer.setText("") : close();
+    // Also when interrupting is on another key.
+    composer.onEscape = () => this.back();
   }
 
   private get run(): Run {
     return this.app.runs.get(this.first.id) ?? this.first;
   }
 
-  invalidate(): void {}
+  /** The theme can have changed, and Markdown keeps its colors. */
+  invalidate(): void {
+    this.drawn = new WeakMap();
+  }
+
+  /** Pressing Stop again would do nothing while it is settling. */
+  private get canStop(): boolean {
+    return isActive(this.run) && !this.run.settling;
+  }
 
   render(width: number): string[] {
     const theme = this.app.getTheme();
@@ -103,6 +115,7 @@ export class RunScreen implements Component, Focusable {
         width: width - MARGIN * 2,
         cwd: this.app.session?.cwd ?? "",
         opened: this.opened,
+        drawn: this.drawn,
       },
       this.run,
       messages,
@@ -132,10 +145,9 @@ export class RunScreen implements Component, Focusable {
         .map((fact) => theme.fg(Fg.Muted, fact)),
     ];
     const label = this.sure ? " Press again to stop " : " Stop ";
-    const stop =
-      isActive(run) && !run.settling
-        ? `   ${this.button(label, this.sure ? "error" : "text")}`
-        : "";
+    const stop = this.canStop
+      ? `   ${this.button(label, this.sure ? "error" : "text")}`
+      : "";
     const right = facts.join("   ") + stop + " ".repeat(MARGIN);
     this.stopAt = stop ? width - MARGIN - visibleWidth(label) : width;
     return spread(
@@ -156,18 +168,22 @@ export class RunScreen implements Component, Focusable {
     const margin = " ".repeat(MARGIN);
     const active = isActive(this.run);
     const hints = [
-      ...(active ? ["enter send", "ctrl+x stop"] : []),
+      ...(active ? ["enter send"] : []),
+      ...(this.canStop ? ["ctrl+x stop"] : []),
       "pgup pgdn scroll",
       "esc back",
     ].join("   ");
     composer.focused = this.focused;
-    return [
+    const above = [
       "",
       ...(problem ? [margin + theme.fg(Fg.Error, problem)] : []),
-      // A half-written message stays when the run ends under it.
-      ...(active || composer.getText()
-        ? composer.render(width - 2).map((line) => ` ${line}`)
-        : []),
+    ];
+    // A half-written message stays when the run ends under it.
+    const box = active || composer.getText() ? composer.render(width - 2) : [];
+    this.box = { top: above.length, height: box.length };
+    return [
+      ...above,
+      ...box.map((line) => ` ${line}`),
       " ".repeat(COMPOSER_SIDE + 1) + theme.fg(Fg.Dim, hints),
     ];
   }
@@ -192,8 +208,13 @@ export class RunScreen implements Component, Focusable {
     });
   }
 
+  private back(): void {
+    if (this.composer.getText()) this.composer.setText("");
+    else this.close();
+  }
+
   private stop(): void {
-    if (!isActive(this.run)) return;
+    if (!this.canStop) return;
     if (this.sure) void this.attempt(this.app.runs.stop(this.first.id));
     this.sure = !this.sure;
   }
@@ -223,8 +244,12 @@ export class RunScreen implements Component, Focusable {
         this.scrollTo(this.top + this.height - 1);
       else if (empty && matchesKey(data, "up")) this.scrollTo(this.top - 1);
       else if (empty && matchesKey(data, "down")) this.scrollTo(this.top + 1);
-      else if (matchesKey(data, "escape") || isActive(this.run) || !empty)
-        this.composer.handleInput(data);
+      else if (
+        matchesKey(data, "escape") &&
+        !this.composer.isShowingAutocomplete()
+      )
+        this.back();
+      else if (isActive(this.run) || !empty) this.composer.handleInput(data);
     }
     this.tui.requestRender();
   }
@@ -232,6 +257,19 @@ export class RunScreen implements Component, Focusable {
   handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
     if (event.type === MouseEventType.Wheel) {
       this.scrollTo(this.top + (event.wheelDelta ?? 0));
+      return { handled: true, render: true };
+    }
+    const y = event.y - HEAD - this.height - this.box.top;
+    if (y >= 0 && y < this.box.height) {
+      const { height } = this.box;
+      const x = event.x - 1;
+      this.composer.handleMouse({
+        ...event,
+        x,
+        y,
+        width: event.width - 2,
+        height,
+      });
       return { handled: true, render: true };
     }
     if (isLeftPress(event)) return { handled: true, render: false };

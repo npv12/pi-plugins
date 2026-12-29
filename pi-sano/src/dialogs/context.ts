@@ -55,10 +55,14 @@ export function contextPage(
 
   const overview = new Rows(getTheme, (width) => {
     const theme = getTheme();
-    const sizes = parts.map(({ kind, tokens }) => ({
-      size: tokens,
-      color: KINDS[kind].color,
-    }));
+    const free = Math.max(0, size - used);
+    const sizes = [
+      ...parts.map(({ kind, tokens }) => ({
+        size: tokens,
+        color: KINDS[kind].color,
+      })),
+      { size: free, color: Fg.BorderMuted },
+    ];
     return [
       { lines: [windowLine(theme, window, width)] },
       { lines: [stackedMeter(theme, sizes, width), ""] },
@@ -72,13 +76,7 @@ export function contextPage(
       }),
       {
         lines: [
-          sizeLine(
-            theme,
-            theme.fg(Fg.Muted, "□ Free"),
-            Math.max(0, size - used),
-            size,
-            width
-          ),
+          sizeLine(theme, theme.fg(Fg.Muted, "□ Free"), free, size, width),
         ],
       },
     ];
@@ -132,7 +130,7 @@ function partPage(session: ExtensionContext, part: Part, open: OpenPage): Page {
       const drawn = getTheme().fg(Fg.Text, title);
       return {
         lines: [sizeLine(getTheme(), drawn, piece.tokens, part.tokens, width)],
-        onPress: () => open(textPage(session.ui, title, piece.text)),
+        onPress: () => open(textPage(getTheme, title, piece.text)),
       };
     })
   );

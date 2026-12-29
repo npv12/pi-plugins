@@ -10,7 +10,7 @@ import { TranscriptMode } from "../core/config.ts";
 import { clean, plural } from "../core/format.ts";
 import { callLines } from "../dialogs/call.ts";
 import type { Messages } from "../integrations/pi-subagents/conversation.ts";
-import type { Run } from "../integrations/pi-subagents/runs.ts";
+import { type Run, isActive } from "../integrations/pi-subagents/runs.ts";
 import { Fg } from "../kit/index.ts";
 import {
   callLabel,
@@ -40,6 +40,8 @@ export interface View {
   cwd: string;
   /** What is open, by call id. */
   opened: Set<string>;
+  /** Kept per message: this is drawn again on every key and every second. */
+  drawn: WeakMap<object, Markdown>;
 }
 
 export function conversationLines(
@@ -51,6 +53,8 @@ export function conversationLines(
   const { theme, width } = view;
   const groups = new Groups();
   for (const message of messages) groups.message(message as SessionMessage);
+  // One that was stopped can leave calls without a result.
+  if (!isActive(run)) groups.settle();
   const rows = messages.flatMap((message): Line[] => {
     if (message.role === "user") return said(view, textOf(message.content));
     if (message.role !== "assistant") return [];
@@ -58,7 +62,7 @@ export function conversationLines(
       if (block.type === "text" && block.text.trim())
         return [
           { text: "" },
-          ...markdown(block, block.text.trim(), width).map((text) => ({
+          ...markdown(view, block, block.text.trim()).map((text) => ({
             text,
           })),
         ];
@@ -186,13 +190,10 @@ const toggle =
     if (!opened.delete(key)) opened.add(key);
   };
 
-const drawn = new WeakMap<object, Markdown>();
-
-/** Kept per message: this is drawn again on every key and every second. */
 function markdown(
+  { drawn, width }: View,
   owner: object,
-  text: string,
-  width: number
+  text: string
 ): readonly string[] {
   let view = drawn.get(owner);
   if (!view)

@@ -22,8 +22,12 @@ const RESET = 19;
 const RECENT = 60_000;
 
 export function quotaPage({ getTheme, sources }: App): Page {
+  const shown = () =>
+    (sources.quota.data?.providers ?? []).filter(
+      ({ limits, problem }) => limits.length || problem
+    );
   const rows = new Rows(getTheme, (width) =>
-    (sources.quota.data?.providers ?? []).map((provider, index) => ({
+    shown().map((provider, index) => ({
       lines: [
         ...(index ? [""] : []),
         ...providerLines(getTheme(), provider, width),

@@ -143,10 +143,7 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
         groups.message(message);
       }
     }
-    // Redrawing makes Pi ask for calls that were compacted away. They must not join a live group.
-    groups.break();
-    tui?.invalidate();
-    groups.break();
+    groups.redraw(() => tui?.invalidate());
     if (!working) groups.settle();
     render();
   };
@@ -158,6 +155,7 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
   };
 
   const setMode = (next: Config["mode"]): void => {
+    groups.resetOpen();
     updateConfig({ mode: next });
     syncThinkingLabel();
     ctx?.ui.notify(`Transcript: ${next}`, "info");

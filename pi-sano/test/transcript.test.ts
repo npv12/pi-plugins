@@ -4,7 +4,6 @@ import {
   type Theme,
   type ThemeBg,
   type ThemeColor,
-  type ToolRenderContext,
   type ToolRendererResolver,
 } from "@earendil-works/pi-coding-agent";
 import {
@@ -44,6 +43,7 @@ import {
 } from "../src/transcript/groups.ts";
 import { createReportRenderer } from "../src/transcript/reports.ts";
 import {
+  type ToolRenderContext,
   ToolView,
   createToolRenderer,
 } from "../src/transcript/tool-renderer.ts";
@@ -328,6 +328,7 @@ test("low groups all with the thin box, medium leaves edit/write native, full re
 
   // Medium: Agent + bash stay grouped together; edit renders Pi's native Box!
   mode = TranscriptMode.Medium;
+  groups.resetOpen(); // As the app does.
   const medHead = agentView.render(60).map(stripTerminalSequences);
   assert.equal(medHead.length, 3);
   assert.ok(medHead[1]!.includes("Started 1 agent · ran 1 command"));
@@ -720,9 +721,11 @@ test("a call knows the prompt it came from, and an open row can be clicked", () 
     { cwd: "/", expanded: false, outputPad: 1 } as ToolRenderContext
   );
   view.render(60);
-  assert.equal(view.handleMouse(mouse({ y: 3 })), undefined);
   view.handleMouse(mouse({ y: 1 }));
   view.render(60);
   for (const y of [3, 4, 5]) view.handleMouse(mouse({ y }));
   assert.deepEqual(opened, ["why", "a", "b"]);
+  // The lower border is part of the box, so it closes it like the summary does.
+  assert.deepEqual(view.handleMouse(mouse({ y: 6 })), { handled: true });
+  assert.equal(view.render(60).length, 3);
 });

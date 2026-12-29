@@ -1,4 +1,4 @@
-/** The recap, then what was done for each prompt, newest first. A prompt opens into its calls. */
+/** What was done for each prompt, newest first. A prompt opens into its calls. */
 import type { ThemeColor } from "@earendil-works/pi-coding-agent";
 import {
   truncateToWidth,
@@ -29,13 +29,14 @@ import {
 } from "../../transcript/describe.ts";
 import type { Call } from "../../transcript/groups.ts";
 import { type Found, searchCalls } from "../../transcript/search.ts";
-import { recapSection } from "./recap.ts";
 
 const MAX_PROMPTS = 20;
 const MAX_FOUND = 100;
 /** Fits the common tools. A longer name uses some of its own target's room. */
 const LABEL_WIDTH = 6;
 const INDENT = "  ";
+/** What a long name leaves for its target. */
+const MIN_TARGET = 10;
 const SHOWS_PATH = new Set(["read", "ls", "edit", "write"]);
 
 export function activityTab(app: App): {
@@ -78,14 +79,7 @@ export function activityTab(app: App): {
     return text ? [getTheme().fg(Fg.Muted, text)] : [];
   });
   return {
-    children: [
-      new Stack([recapSection(app)], {
-        isVisible: () => !search.words.length,
-      }),
-      new Stack([search], { isVisible: hasCalls }),
-      prompts,
-      note,
-    ],
+    children: [new Stack([search], { isVisible: hasCalls }), prompts, note],
     search,
   };
 }
@@ -124,7 +118,7 @@ function promptRows(app: App, items: readonly Found[], width: number): Row[] {
   const theme = app.getTheme();
   const calls = items.map(({ call }) => call);
   // The first call stays the first, however many follow.
-  const key = calls.at(-1)!;
+  const key = calls.at(-1)!.id;
   const toggle = () => toggleExpanded(app, key);
   const failed = calls.filter((call) => call.failed).length;
   const did = [
@@ -209,7 +203,11 @@ function callLines(
       (match) => theme.fg(Fg.Accent, theme.underline(match)),
       (rest) => theme.fg(color, rest)
     );
-  const label = callLabel(call).padEnd(column);
+  const label = truncateToWidth(
+    callLabel(call),
+    Math.max(column, width - MIN_TARGET - 2),
+    "..."
+  ).padEnd(column);
   const state = call.running ? "  running" : "";
   const room = width - visibleWidth(label) - 2;
   const target = callTarget(call, session?.cwd ?? "");

@@ -86,3 +86,65 @@ test("a subagent can be read, steered, and stopped with two presses", async () =
     app.close();
   }
 });
+
+test("a stopped subagent: no Stop, no call left running, and Esc always leaves", async () => {
+  const run = {
+    id: "b",
+    type: "worker",
+    description: "Slow one",
+    status: "stopped",
+    settling: true,
+    startedAt: Date.now(),
+    toolUses: 1,
+  };
+  const messages: object[] = [
+    {
+      role: "assistant",
+      content: [
+        {
+          type: "toolCall",
+          id: "one",
+          name: "bash",
+          arguments: { command: "sleep" },
+        },
+      ],
+    },
+  ];
+  const globals = globalThis as Record<symbol, unknown>;
+  globals[MANAGER] = { getRecord: () => ({ session: { messages } }) };
+  const app = openApp({
+    served: {
+      "subagents:rpc:list": { agents: [run] },
+      "subagents:rpc:stop": {},
+    },
+  });
+  try {
+    await settle();
+    app.click("Slow one");
+    await settle();
+    assert.match(app.dialog()!, /bash sleep {2}running/);
+    assert.doesNotMatch(app.dialog()!, /ctrl\+x stop/);
+    app.type("\x18");
+    app.type("\x18");
+    await settle();
+    assert.ok(!app.requests.some(([channel]) => channel.endsWith("stop")));
+
+    // Clicking in the text box moves its cursor.
+    for (const key of "hello") app.type(key);
+    const lines = app.dialog()!.split("\n");
+    const y = lines.findIndex((line) => line.includes("hello"));
+    app.clickDialog(lines[y]!.indexOf("hello"), y);
+    app.type("X");
+    assert.match(app.dialog()!, /Xhello/);
+
+    app.emit("subagents:completed", { ...run, settling: undefined });
+    assert.doesNotMatch(app.dialog()!, /bash sleep {2}running/);
+    app.type("\x1b"); // Empties the box first.
+    app.type("\x1b");
+    await settle();
+    assert.equal(app.dialog(), undefined);
+  } finally {
+    delete globals[MANAGER];
+    app.close();
+  }
+});

@@ -9,7 +9,8 @@ import {
 export function fitPath(path: string, width: number): string {
   const excess = visibleWidth(path) - width;
   if (excess <= 0) return path;
-  const end = sliceByColumn(path, excess + 3, Math.max(0, width - 3));
+  if (width <= 3) return truncateToWidth("...", width, "");
+  const end = sliceByColumn(path, excess + 3, width - 3);
   const folder = end.indexOf("/");
   return `...${folder > 0 ? end.slice(folder) : end}`;
 }
@@ -34,7 +35,7 @@ export function highlight(
     .join("");
 }
 
-/** The part of a line around its first match. */
+/** The part of a line around its first match. The words are in lower case. */
 export function around(
   line: string,
   words: readonly string[],
@@ -44,9 +45,14 @@ export function around(
   const found = words
     .map((word) => lower.indexOf(word))
     .filter((at) => at >= 0);
-  const at = Math.min(...found, line.length);
-  const latest = line.length - width + 3;
+  if (!found.length) return truncateToWidth(line, width, "...");
+  // Counted in columns, so that an emoji is never cut in half.
+  const at = visibleWidth(line.slice(0, Math.min(...found)));
+  const total = visibleWidth(line);
+  const latest = total - width + 3;
   const start = Math.max(0, Math.min(at - Math.floor(width / 4), latest));
-  const shown = start ? `...${line.slice(start)}` : line;
+  const shown = start
+    ? `...${sliceByColumn(line, start, total - start)}`
+    : line;
   return truncateToWidth(shown, width, "...");
 }

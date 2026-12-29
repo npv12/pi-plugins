@@ -129,8 +129,10 @@ export class Dialog implements Element {
   handleInput(data: string): void {
     const { onKey, search, onClose } = this.options;
     if (onKey?.(data)) return;
-    if (search?.takes(data)) this.reset();
-    else if (matchesKey(data, "escape")) onClose();
+    const before = search?.text;
+    if (search?.takes(data)) {
+      if (search.text !== before) this.reset();
+    } else if (matchesKey(data, "escape")) onClose();
     else if (matchesKey(data, "enter")) this.cursor.press();
     else if (matchesKey(data, "up")) this.move(-1);
     else if (matchesKey(data, "down")) this.move(1);

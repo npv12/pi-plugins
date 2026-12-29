@@ -6,6 +6,8 @@ export class Cursor {
   private readonly isOn: () => boolean;
   /** Used again when the focused stop has disappeared. */
   private last: number | undefined;
+  /** Kept because it may be hidden by the time the cursor moves on, and must not come back focused. */
+  private landed: Stop | undefined;
 
   constructor(getStops: () => Stop[], isOn: () => boolean = () => true) {
     this.getStops = getStops;
@@ -18,12 +20,13 @@ export class Cursor {
 
   /** Back to where it starts, once the content is drawn again. */
   reset(): void {
-    this.focused?.focus(false);
+    this.landed?.focus(false);
+    this.landed = undefined;
     this.last = undefined;
   }
 
   /** Draws the content, and again when the cursor had to be put somewhere first. */
-  draw<Lines>(render: () => Lines, onLand?: (stop: Stop) => void): Lines {
+  draw<Lines>(render: () => Lines, onLand: (stop: Stop) => void): Lines {
     if (!this.isOn()) this.reset();
     const lines = render();
     if (!this.isOn() || this.focused) return lines;
@@ -35,7 +38,7 @@ export class Cursor {
     );
     const index = Math.min(this.last ?? preferred, stops.length - 1);
     const stop = this.land(stops, index);
-    onLand?.(stop);
+    onLand(stop);
     return render();
   }
 
@@ -71,8 +74,9 @@ export class Cursor {
   }
 
   private land(stops: Stop[], index: number): Stop {
-    for (const stop of stops) if (stop.focused) stop.focus(false);
+    this.landed?.focus(false);
     const stop = stops[index]!;
+    this.landed = stop;
     stop.focus(true);
     this.last = index;
     return stop;

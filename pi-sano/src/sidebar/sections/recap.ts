@@ -47,7 +47,7 @@ export function recapSection({
     ];
   });
   const problem = new Paragraph(() => {
-    const why = recap.data?.problem;
+    const why = recap.data?.problem ?? recap.problem;
     return why ? [getTheme().fg(Fg.Muted, `Recap failed: ${clean(why)}`)] : [];
   });
   return new Stack([header, new Body([text, problem])], {

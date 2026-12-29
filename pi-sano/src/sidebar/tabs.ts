@@ -1,11 +1,12 @@
 /** What the sidebar shows. To add something, write its section and list it under a tab. */
 import type { App } from "../app/app.ts";
 import { type Tab, Tabs } from "../core/config.ts";
-import type { Tab as KitTab } from "../kit/index.ts";
+import { type Tab as KitTab, Stack } from "../kit/index.ts";
 import { activityTab } from "./sections/activity.ts";
 import { contextSection } from "./sections/context.ts";
 import { modelSection } from "./sections/model.ts";
 import { quotaSection } from "./sections/quota.ts";
+import { recapSection } from "./sections/recap.ts";
 import {
   linksSection,
   moreDetailsButton,
@@ -16,6 +17,10 @@ import { shellsSection } from "./sections/shells.ts";
 import { subagentsSection } from "./sections/subagents.ts";
 
 export function sidebarTabs(app: App): KitTab<Tab>[] {
+  const { search, children } = activityTab(app);
+  const recap = new Stack([recapSection(app)], {
+    isVisible: () => !search.words.length,
+  });
   return [
     {
       id: Tabs.Overview,
@@ -28,7 +33,12 @@ export function sidebarTabs(app: App): KitTab<Tab>[] {
         shellsSection(app),
       ],
     },
-    { id: Tabs.Activity, title: "Activity", ...activityTab(app) },
+    {
+      id: Tabs.Activity,
+      title: "Activity",
+      children: [recap, ...children],
+      search,
+    },
     {
       id: Tabs.Resources,
       title: "Resources",

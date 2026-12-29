@@ -78,11 +78,14 @@ export class TabGroup<Id extends string> extends VStack implements Element {
       paintBg(getTheme(), Bg.Panel, getTheme().fg(color, text));
     for (const tab of options.tabs) {
       const { id } = tab;
-      const pane = new Pane(getTheme, tab, {
+      const pane: Pane = new Pane(getTheme, tab, {
         getHeight: () => Math.max(0, options.getHeight() - STRIP_ROWS),
         hasKeyboard: () => this.focused && activeTab(options)?.id === id,
+        // The page may be scrolled past where the cursor starts.
+        onLand: () =>
+          pane.cursor.stayWithin(scroll.scrollTop, scroll.viewportHeight),
       });
-      const scroll = new ScrollView(pane, {
+      const scroll: ScrollView = new ScrollView(pane, {
         scrollbar: "auto",
         scrollbarTrackStyle: onPanel(Fg.ScrollbarTrack),
         scrollbarThumbStyle: onPanel(Fg.ScrollbarThumb),
@@ -123,7 +126,10 @@ export class TabGroup<Id extends string> extends VStack implements Element {
     const pressed = (...keys: Parameters<typeof matchesKey>[1][]) =>
       keys.some((key) => matchesKey(data, key));
 
-    if (activeTab(this.options)?.search?.takes(data)) {
+    const search = activeTab(this.options)?.search;
+    const before = search?.text;
+    if (search?.takes(data)) {
+      if (search.text === before) return;
       scroll.scrollTo(0);
       pane.cursor.reset();
     } else if (pressed("escape")) this.options.onExit?.();
@@ -176,6 +182,8 @@ interface Page {
 interface PaneOptions {
   getHeight: () => number;
   hasKeyboard: () => boolean;
+  /** The cursor was put somewhere because it was nowhere. */
+  onLand: () => void;
 }
 
 /** The children of one tab, on a background that fills the space below them. */
@@ -203,7 +211,10 @@ class Pane extends Box implements Element {
 
   override render(width: number): string[] {
     if (this.search) this.search.focused = this.options.hasKeyboard();
-    const lines = this.cursor.draw(() => super.render(width));
+    const lines = this.cursor.draw(
+      () => super.render(width),
+      this.options.onLand
+    );
     const missing = Math.max(0, this.options.getHeight() - lines.length);
     return [...lines, ...new Array<string>(missing).fill(this.blank(width))];
   }

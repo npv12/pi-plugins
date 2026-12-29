@@ -52,7 +52,7 @@ export function leftMeter(
   );
 }
 
-/** One bar shared by several sizes. Each that is not zero gets at least a cell. */
+/** One bar shared by several sizes. Each that is not zero gets a cell, as long as there are enough. */
 export function stackedMeter(
   theme: Theme,
   parts: ReadonlyArray<{ size: number; color: ThemeColor }>,
@@ -61,9 +61,11 @@ export function stackedMeter(
   const total = parts.reduce((sum, { size }) => sum + size, 0);
   if (!total) return theme.fg(Fg.BorderMuted, "━".repeat(width));
   const cells = parts.map(({ size }) => cellsFor(size / total, width));
-  const used = cells.reduce((sum, count) => sum + count, 0);
-  const largest = cells.indexOf(Math.max(...cells));
-  cells[largest] = Math.max(0, cells[largest]! + width - used); // Absorbs the rounding.
+  const largest = () => cells.indexOf(Math.max(...cells));
+  let spare = width - cells.reduce((sum, count) => sum + count, 0);
+  // More parts than cells, or rounding. The largest can miss a cell best.
+  for (; spare < 0; spare++) cells[largest()]!--;
+  cells[largest()]! += spare;
   return parts
     .map(({ color }, index) => theme.fg(color, "━".repeat(cells[index]!)))
     .join("");

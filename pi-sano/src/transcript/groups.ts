@@ -112,6 +112,18 @@ export class Groups {
     this.openByLeader.clear();
   }
 
+  /**
+   * Runs a full redraw. Until Pi clears the chat, it also asks for what a compaction took away.
+   * Those keep a group to be drawn in, but are not part of the session any more.
+   */
+  redraw(draw: () => void): void {
+    const known = new Set(this.byId.keys());
+    this.break();
+    draw();
+    this.break();
+    for (const id of this.byId.keys()) if (!known.has(id)) this.byId.delete(id);
+  }
+
   groupFor(call: Call, mode: TranscriptMode): GroupSlice | undefined {
     if (mode === TranscriptMode.Full) return undefined;
     const span = this.spanOf.get(call.id);

@@ -4,11 +4,14 @@ import { clean } from "../core/format.ts";
 import { Fg, type Page, Paragraph } from "../kit/index.ts";
 
 /** A diff as Git writes it. */
-export function diffPage(theme: Theme, path: string, diff: string): Page {
-  const lines = clean(diff)
-    .split("\n")
-    .map((line) => theme.fg(colorOf(line), line));
-  return { title: path, children: [new Paragraph(() => lines)] };
+export function diffPage(
+  getTheme: () => Theme,
+  path: string,
+  diff: string
+): Page {
+  const lines = clean(diff).split("\n");
+  const draw = () => lines.map((line) => getTheme().fg(colorOf(line), line));
+  return { title: path, children: [new Paragraph(draw)] };
 }
 
 const ABOUT_THE_FILE = /^(diff |index |--- |\+\+\+ |new file|deleted file|@@)/;

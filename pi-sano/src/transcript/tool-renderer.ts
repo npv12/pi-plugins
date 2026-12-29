@@ -1,9 +1,7 @@
 import type {
   AgentToolResult,
   Theme,
-  ToolRenderContext,
   ToolRenderResultOptions,
-  ToolRenderer,
   ToolRendererResolver,
 } from "@earendil-works/pi-coding-agent";
 import {
@@ -14,6 +12,7 @@ import {
   type TuiMouseEvent,
   type TuiMouseEventResult,
   truncateToWidth,
+  visibleWidth,
 } from "@earendil-works/pi-tui";
 
 import { TranscriptMode } from "../core/config.ts";
@@ -40,6 +39,12 @@ import type {
   Groups,
   ToolResult,
 } from "./groups.ts";
+
+/** Pi does not export these two. */
+type ToolRenderer = NonNullable<ReturnType<ToolRendererResolver>>;
+export type ToolRenderContext = Parameters<
+  NonNullable<ToolRenderer["renderCall"]>
+>[2];
 
 export interface TranscriptDeps {
   groups: Groups;
@@ -121,13 +126,20 @@ function renderGroupItems(
     }
     const { call } = item;
     const name = truncateToWidth(callLabel(call), column, "...", true);
-    const target = theme.fg(Fg.Muted, callTarget(call, cwd));
-    const error = call.failed
-      ? `  ${theme.fg(Fg.Error, firstErrorLine(call))}`
-      : "";
+    const time = took(theme, [call]);
+    let target = callTarget(call, cwd);
+    let error = "";
+    if (call.failed) {
+      error = firstErrorLine(call);
+      // A long target leaves the error at least half of the line.
+      const room = width - column - 4 - visibleWidth(time);
+      const most = Math.max(Math.floor(room / 2), room - visibleWidth(error));
+      target = truncateToWidth(target, most, "...");
+      error = `  ${theme.fg(Fg.Error, error)}`;
+    }
     return spread(
-      `${theme.fg(call.failed ? Fg.Error : Fg.Text, name)}  ${target}${error}`,
-      took(theme, [call]),
+      `${theme.fg(call.failed ? Fg.Error : Fg.Text, name)}  ${theme.fg(Fg.Muted, target)}${error}`,
+      time,
       width
     );
   });
@@ -177,7 +189,6 @@ export class ToolView implements Component {
   private nativeCall?: Component;
   private nativeResult?: Component;
   private expanded: boolean | undefined;
-  private lastMode: TranscriptMode | undefined;
   private hasSummaryHeader = false;
   /** Drawn below the summary, one line each. */
   private shownItems: readonly GroupItem[] = [];
@@ -224,11 +235,6 @@ export class ToolView implements Component {
 
   render(width: number): readonly string[] {
     const mode = this.deps.getMode();
-    if (this.lastMode !== undefined && this.lastMode !== mode) {
-      this.deps.groups.resetOpen();
-    }
-    this.lastMode = mode;
-
     const group = this.deps.groups.groupFor(this.call, mode);
     if (!group) {
       this.hasSummaryHeader = false;
@@ -261,7 +267,6 @@ export class ToolView implements Component {
   handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
     if (!this.hasSummaryHeader) return undefined;
     const item = this.shownItems[event.y - HEADER_ROWS];
-    if (event.y >= HEADER_ROWS && !item) return undefined;
     if (isLeftPress(event)) return { handled: true };
     if (!isLeftClick(event)) return undefined;
     if (!item) this.toggle();

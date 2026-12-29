@@ -109,17 +109,18 @@ export function summarizeCalls(calls: readonly Call[]): string {
 
 /** Pi puts this before what a script returned. */
 const SCRIPT_HEADER =
-  /^Script (?:completed|failed)\nWall time [\d.]+ seconds\nOutput:\n+/;
+  /^Script (?:completed|failed)\nWall time [\d.]+ seconds\nOutput:\n*/;
 
 export function toolOutput(call: Call): string {
-  const output = clean(
+  const text = clean(
     (call.result?.content ?? [])
       .flatMap((block) =>
         block.type === "text" && block.text ? [block.text] : []
       )
       .join("\n")
-  ).trimEnd();
-  return call.name === "codemode" ? output.replace(SCRIPT_HEADER, "") : output;
+  );
+  const isScript = call.name === "codemode";
+  return (isScript ? text.replace(SCRIPT_HEADER, "") : text).trimEnd();
 }
 
 export function firstErrorLine(call: Call): string {

@@ -112,7 +112,7 @@ export function createActions(
           const showDiff = async (file: GitFile) => {
             const { git } = app.sources;
             const diff = await git.request<string>("diff", { file });
-            open(diffPage(ui.theme, file.path, diff));
+            open(diffPage(app.getTheme, file.path, diff));
           };
           const showInstruction = async (path: string) => {
             const { context } = app.sources;

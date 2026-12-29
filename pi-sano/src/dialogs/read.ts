@@ -1,6 +1,7 @@
 /** Read-only popups. */
 import {
   type ExtensionUIContext,
+  type Theme,
   getMarkdownTheme,
 } from "@earendil-works/pi-coding-agent";
 import { Markdown } from "@earendil-works/pi-tui";
@@ -30,14 +31,13 @@ export async function read(
 }
 
 export function textPage(
-  { theme }: ExtensionUIContext,
+  getTheme: () => Theme,
   title: string,
   text: string
 ): Page {
-  const lines = clean(text)
-    .split("\n")
-    .map((line) => theme.fg(Fg.Text, line));
-  return { title, children: [new Paragraph(() => lines)] };
+  const lines = clean(text).split("\n");
+  const draw = () => lines.map((line) => getTheme().fg(Fg.Text, line));
+  return { title, children: [new Paragraph(draw)] };
 }
 
 export const markdownPage = (title: string, text: string): Page => ({

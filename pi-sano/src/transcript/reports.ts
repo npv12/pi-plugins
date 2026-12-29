@@ -1,5 +1,5 @@
 /** Draws messages that report finished work as entries in the group. */
-import type { MessageRenderer } from "@earendil-works/pi-coding-agent";
+import type { MessageRenderer, Theme } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 
 import { Fg } from "../kit/index.ts";
@@ -25,8 +25,8 @@ export function createReportRenderer(
         outputPad,
       } as ConstructorParameters<typeof ToolView>[4];
       const native = {
-        renderCall: () =>
-          new Text(theme.bold(theme.fg(Fg.ToolTitle, title)), 0, 0),
+        renderCall: (_args: unknown, now: Theme) =>
+          new Text(now.bold(now.fg(Fg.ToolTitle, title)), 0, 0),
       };
       const view =
         views.get(call) ?? new ToolView(deps, native, call, theme, context);
