@@ -6,8 +6,10 @@ import type {
 
 import type { Part } from "../../../pi-context/src/api.ts";
 import type { GitFile } from "../../../pi-git/src/api.ts";
+import { BtwScreen } from "../btw/screen.ts";
 import { shortPath } from "../core/format.ts";
 import { callPage } from "../dialogs/call.ts";
+import { confirmQuit } from "../dialogs/confirm-quit.ts";
 import { contextPage } from "../dialogs/context.ts";
 import { detailsPage } from "../dialogs/details.ts";
 import { diffPage } from "../dialogs/diff.ts";
@@ -58,6 +60,30 @@ export function createActions(
     app.redraw();
   };
 
+  let closeBtw: (() => void) | undefined;
+  let confirmingQuit = false;
+
+  const showBtw = async ({ ui }: ExtensionContext) => {
+    if (closeBtw) {
+      app.redraw();
+      return;
+    }
+    try {
+      await openScreen(ui, (tui, keys, close) => {
+        const composer = shell.newComposer(
+          tui,
+          keys,
+          "Ask a side question or follow-up"
+        );
+        if (!composer) throw new Error("Pi's text box is not ready yet.");
+        closeBtw = close;
+        return new BtwScreen(app, tui, composer, close);
+      });
+    } finally {
+      closeBtw = undefined;
+    }
+  };
+
   const showRun = async ({ ui }: ExtensionContext, id: string) => {
     const run = await app.runs.find(id);
     await openScreen(ui, (tui, keys, close) => {
@@ -106,6 +132,7 @@ export function createActions(
         const stop = () => void attempt(() => shells.request("stop", { id }));
         return read(ui, () => shellPage(app, id, stop));
       }),
+    showBtw: () => void attempt((session) => showBtw(session)),
     showDetails: () =>
       void attempt(({ ui }) =>
         read(ui, (open) => {
@@ -134,5 +161,17 @@ export function createActions(
         shell.focusComposer();
       }),
     focusSidebar: () => shell.focusSidebar(),
+    confirmQuit: () =>
+      void attempt(async (session) => {
+        if (confirmingQuit) return;
+        confirmingQuit = true;
+        try {
+          if (await confirmQuit(session.ui, app.working)) {
+            session.shutdown();
+          }
+        } finally {
+          confirmingQuit = false;
+        }
+      }),
   };
 }

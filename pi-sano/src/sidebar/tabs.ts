@@ -3,6 +3,7 @@ import type { App } from "../app/app.ts";
 import { type Tab, Tabs } from "../core/config.ts";
 import { type Tab as KitTab, Stack } from "../kit/index.ts";
 import { activityTab } from "./sections/activity.ts";
+import { btwSection } from "./sections/btw.ts";
 import { contextSection } from "./sections/context.ts";
 import { modelSection } from "./sections/model.ts";
 import { quotaSection } from "./sections/quota.ts";
@@ -31,6 +32,7 @@ export function sidebarTabs(app: App): KitTab<Tab>[] {
         quotaSection(app),
         subagentsSection(app),
         shellsSection(app),
+        btwSection(app),
       ],
     },
     {

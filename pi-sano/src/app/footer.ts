@@ -130,9 +130,7 @@ export class Footer implements Component {
 
     const facts = [
       item(ICONS.folder, basename(state.cwd), FOLDER_COLOR),
-      ...(state.sidebarVisible
-        ? []
-        : [item(ICONS.model, state.modelName ?? "no model")]),
+      item(ICONS.model, state.modelName ?? "no model"),
       ...(state.reasoning
         ? [
             item(

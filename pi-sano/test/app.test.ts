@@ -210,6 +210,7 @@ test("Footer reads branch from footerData, cleans up listener on dispose, drops 
   let cycled = 0;
   let toggled = 0;
   let awake: boolean | undefined;
+  let sidebarVisible = false;
 
   const footerData: ReadonlyFooterDataProvider = {
     getGitBranch: () => branch,
@@ -237,7 +238,7 @@ test("Footer reads branch from footerData, cleans up listener on dispose, drops 
       thinkingLevel: "high",
       mode: TranscriptMode.Low,
       awake,
-      sidebarVisible: false,
+      sidebarVisible,
       changedFiles: 3,
     }),
   });
@@ -252,6 +253,13 @@ test("Footer reads branch from footerData, cleans up listener on dispose, drops 
   assert.ok(plainWide.includes("claude-sonnet"));
   assert.ok(plainWide.includes("high"));
   assert.ok(plainWide.includes("low"));
+
+  // Model stays visible even when the sidebar is open.
+  sidebarVisible = true;
+  assert.ok(
+    stripTerminalSequences(footer.render(80)[0]!).includes("claude-sonnet")
+  );
+  sidebarVisible = false;
 
   // Narrow width drops folder/model before branch and mode.
   const narrow = footer.render(30);

@@ -46,6 +46,8 @@ export interface TabGroupOptions<Id extends string> {
   onSelect: (id: Id) => void;
   /** Escape: the keyboard should go back to where it came from. */
   onExit?: () => void;
+  /** Ctrl+C while the sidebar has focus. */
+  onQuit?: () => void;
   /** Rows for the whole group, so the background reaches the bottom. */
   getHeight: () => number;
 }
@@ -132,7 +134,8 @@ export class TabGroup<Id extends string> extends VStack implements Element {
       if (search.text === before) return;
       scroll.scrollTo(0);
       pane.cursor.reset();
-    } else if (pressed("escape")) this.options.onExit?.();
+    } else if (pressed("ctrl+c")) this.options.onQuit?.();
+    else if (pressed("escape")) this.options.onExit?.();
     else if (pressed("enter")) pane.cursor.press();
     else if (pressed("up")) this.move(-1);
     else if (pressed("down")) this.move(1);

@@ -22,6 +22,8 @@ export interface WorkspaceOptions {
   onResize: (columns: number) => void;
   /** The keyboard should go back to the text box. */
   onExit: () => void;
+  /** Ctrl+C while the sidebar has focus. */
+  onQuit?: () => void;
 }
 
 /** Places Pi's chat beside the docked sidebar. Returns undefined outside fullscreen. */
@@ -35,6 +37,7 @@ export function mountWorkspace(
     getActive: () => app.config.tab,
     onSelect: options.onSelectTab,
     onExit: options.onExit,
+    onQuit: options.onQuit,
     getHeight: () => tui.terminal.rows,
   });
 

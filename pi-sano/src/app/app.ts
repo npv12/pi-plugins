@@ -1,6 +1,7 @@
 /** What every part of the sidebar and the popups can see and do. `lifecycle.ts` builds the one instance. */
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 
+import type { Btw } from "../../../pi-btw/src/api.ts";
 import type { Caffeinate } from "../../../pi-caffeinate/src/api.ts";
 import type { Context } from "../../../pi-context/src/api.ts";
 import type { Git } from "../../../pi-git/src/api.ts";
@@ -33,6 +34,7 @@ export interface Sources {
   recap: Source<Recap>;
   shells: Source<Shells>;
   caffeinate: Source<Caffeinate>;
+  btw: Source<Btw>;
 }
 
 export interface App {
@@ -66,6 +68,8 @@ export interface Actions {
   /** Opens a subagent over the whole screen. */
   showRun(id: string): void;
   showShell(id: string): void;
+  /** Opens the parallel side conversation over the whole screen. */
+  showBtw(): void;
   /** Changes, instructions and plugins. */
   showDetails(): void;
   openLink(url: string): void;
@@ -73,6 +77,8 @@ export interface Actions {
   useSkill(name: string): void;
   /** Gives the sidebar the keyboard. */
   focusSidebar(): void;
+  /** Asks before shutting down Pi. */
+  confirmQuit(): void;
 }
 
 /** What the next request will use: a choice made during a run, or the current one. */

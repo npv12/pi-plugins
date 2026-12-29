@@ -9,6 +9,7 @@ import {
   type TUI,
   type TuiMouseEvent,
   type TuiMouseEventResult,
+  matchesKey,
   truncateToWidth,
   visibleWidth,
 } from "@earendil-works/pi-tui";
@@ -28,6 +29,7 @@ type Status = Parameters<CustomEditor["setWorkingStatusIndicator"]>[0];
 export class Composer extends CustomEditor {
   private readonly getTheme: () => Theme;
   private readonly hint: string;
+  private readonly onQuit: (() => void) | undefined;
   private status: Status;
   private bottom = "";
 
@@ -36,11 +38,21 @@ export class Composer extends CustomEditor {
     editorTheme: EditorTheme,
     keybindings: KeybindingsManager,
     getTheme: () => Theme,
-    hint = PLACEHOLDER
+    hint = PLACEHOLDER,
+    onQuit?: () => void
   ) {
     super(tui, editorTheme, keybindings, { embedWorkingStatus: true });
     this.getTheme = getTheme;
     this.hint = hint;
+    this.onQuit = onQuit;
+  }
+
+  override handleInput(data: string): void {
+    if (this.onQuit && matchesKey(data, "ctrl+c")) {
+      this.onQuit();
+      return;
+    }
+    super.handleInput(data);
   }
 
   override setWorkingStatusIndicator(status: Status): void {

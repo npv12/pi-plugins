@@ -8,6 +8,7 @@ import {
 import type { EditorTheme, TUI } from "@earendil-works/pi-tui";
 import { join } from "node:path";
 
+import type { Btw } from "../../../pi-btw/src/api.ts";
 import type { Caffeinate } from "../../../pi-caffeinate/src/api.ts";
 import type { Context } from "../../../pi-context/src/api.ts";
 import type { Git } from "../../../pi-git/src/api.ts";
@@ -73,6 +74,7 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
   let compacting = false;
   let plugins: readonly Plugin[] = [];
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  let unsubBtwOpen: (() => void) | undefined;
 
   const getTheme = (): Theme => {
     const active = ctx?.ui.theme ?? lastTheme;
@@ -169,6 +171,7 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
     recap: new Source<Recap>(pi.events, "recap", render),
     shells: new Source<Shells>(pi.events, "shells", render),
     caffeinate: new Source<Caffeinate>(pi.events, "caffeinate", render),
+    btw: new Source<Btw>(pi.events, "btw", render),
   };
   const runs = new Runs(pi.events, render);
   const servers = new Servers(pi, render);
@@ -223,6 +226,7 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
       onSelectTab: (tab) => updateConfig({ tab }),
       onResize: resizeSidebar,
       onExit: focusComposer,
+      onQuit: actions.confirmQuit,
     });
   };
 
@@ -240,7 +244,14 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
     syncThinkingLabel();
     session.ui.setEditorComponent((host, theme, keys) => {
       editorTheme = theme;
-      return (composer = new Composer(host, theme, keys, getTheme));
+      return (composer = new Composer(
+        host,
+        theme,
+        keys,
+        getTheme,
+        undefined,
+        actions.confirmQuit
+      ));
     });
     session.ui.setFooter((host, _theme, footerData) => {
       tui = host;
@@ -267,12 +278,17 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
     runs.open();
     servers.open(session);
     for (const source of Object.values(sources)) source.open();
+    unsubBtwOpen = pi.events.on("btw:open", () => {
+      if (ctx) actions.showBtw();
+    });
     replay();
     void findExtensions(session).catch(() => {}); // The list stays empty.
   };
 
   const close = (): void => {
     flushSave();
+    unsubBtwOpen?.();
+    unsubBtwOpen = undefined;
     workspace?.undo();
     workspace = undefined;
     if (ctx) {
@@ -337,6 +353,13 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
     handler: () => {
       updateConfig({ sidebar: true, tab: Tabs.Activity });
       focusSidebar();
+    },
+  });
+
+  pi.registerShortcut("alt+/", {
+    description: "Open the parallel /btw side conversation",
+    handler: () => {
+      if (sources.btw.data !== undefined) actions.showBtw();
     },
   });
 
