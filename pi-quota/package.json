@@ -1,0 +1,24 @@
+{
+  "name": "pi-quota",
+  "version": "0.1.0",
+  "description": "Plan limits and balances of your AI providers, for other Pi extensions to show. No UI, no tools.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": ["pi-package", "pi-extension", "pi-coding-agent", "quota"],
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "scripts": {
+    "sync": "npm install @slkiser/opencode-quota@latest && npm test",
+    "test": "node --experimental-strip-types --import ./test/resolve-pi.mjs --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@slkiser/opencode-quota": "6.7.1"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": { "optional": true }
+  }
+}
