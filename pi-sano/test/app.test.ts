@@ -296,6 +296,8 @@ test("attachApp tracks live theme switches, flushes pending config save, and res
       registerShortcut: (key: string, opts: { handler: () => void }) => {
         shortcuts.set(key, opts.handler);
       },
+      events: { on: () => () => {}, emit: () => {} },
+      getMcpServers: () => [],
       registerCommand: () => {},
       registerToolRenderer: () => {},
       registerMarkdownTransformer: () => {},
@@ -315,7 +317,8 @@ test("attachApp tracks live theme switches, flushes pending config save, and res
       mode: "tui",
       cwd: "/work/app",
       model: { name: "test-model", reasoning: false },
-      sessionManager: { buildContextEntries: () => [] },
+      sessionManager: { buildContextEntries: () => [], getBranch: () => [] },
+      isProjectTrusted: () => false,
       ui: {
         get theme() {
           return currentTheme;

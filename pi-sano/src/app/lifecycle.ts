@@ -5,27 +5,51 @@ import {
   getAgentDir,
   sessionEntryToContextMessages,
 } from "@earendil-works/pi-coding-agent";
-import type { TUI } from "@earendil-works/pi-tui";
+import type { EditorTheme, TUI } from "@earendil-works/pi-tui";
 import { join } from "node:path";
 
+import type { Context } from "../../../pi-context/src/api.ts";
+import type { Git } from "../../../pi-git/src/api.ts";
+import type { Links } from "../../../pi-links/src/api.ts";
+import type { Quota } from "../../../pi-quota/src/api.ts";
+import type { Recap } from "../../../pi-recap/src/api.ts";
 import {
   type Config,
   TRANSCRIPT_MODES,
+  Tabs,
   TranscriptMode,
   cycle,
   loadConfig,
   saveConfig,
+  sidebarColumns,
 } from "../core/config.ts";
+import {
+  type Plugin,
+  configuredServers,
+  findPlugins,
+} from "../data/plugins.ts";
+import { Source } from "../data/source.ts";
+import {
+  type Run,
+  Runs,
+  SAVED_RUN,
+} from "../integrations/pi-subagents/runs.ts";
+import { type Workspace, mountWorkspace } from "../sidebar/workspace.ts";
 import { Groups, type ReportSource } from "../transcript/groups.ts";
 import { createReportRenderer } from "../transcript/reports.ts";
 import {
   type TranscriptDeps,
   createToolRenderer,
 } from "../transcript/tool-renderer.ts";
+import { createActions } from "./actions.ts";
+import { type App, nextModel, nextModelName } from "./app.ts";
+import { applyPending } from "./changes.ts";
 import { Composer } from "./composer.ts";
 import { Footer } from "./footer.ts";
 
 const SAVE_DELAY_MS = 300;
+/** Asking every provider can take a minute. */
+const QUOTA_TIMEOUT_MS = 65_000;
 const EMPTY_HEADER = { render: () => [] as string[], invalidate() {} };
 
 export interface AppOptions {
@@ -43,7 +67,13 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
   let ctx: ExtensionContext | undefined;
   let lastTheme: Theme | undefined;
   let tui: TUI | undefined;
+  let composer: Composer | undefined;
+  let editorTheme: EditorTheme | undefined;
+  let workspace: Workspace | undefined;
   let working = false;
+  let compacting = false;
+  let plugins: readonly Plugin[] = [];
+  let servers: readonly string[] = [];
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
   const getTheme = (): Theme => {
@@ -64,8 +94,35 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
     saveConfig(configPath, config);
   };
 
+  const canDock = (sidebar = config.sidebar): boolean =>
+    tui !== undefined &&
+    workspace?.mounted() === true &&
+    sidebarColumns({ ...config, sidebar }, tui.terminal.columns) > 0;
+
+  const focusComposer = (): void => {
+    if (composer) tui?.setFocus(composer);
+  };
+
+  const focusSidebar = (): void => {
+    dock();
+    if (!workspace || !canDock(true)) return;
+    if (!config.sidebar) updateConfig({ sidebar: true });
+    tui?.setFocus(workspace.tabs);
+  };
+
+  const resizeSidebar = (requested: number): void => {
+    if (!tui) return;
+    const clamped = sidebarColumns(
+      { ...config, sidebar: true, sidebarWidth: requested },
+      tui.terminal.columns
+    );
+    if (clamped <= 0 || clamped === config.sidebarWidth) return;
+    updateConfig({ sidebarWidth: clamped });
+  };
+
   const updateConfig = (change: Partial<Config>): void => {
     Object.assign(config, change);
+    if (!config.sidebar && workspace?.tabs.focused) focusComposer();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       saveTimer = undefined;
@@ -78,6 +135,11 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
   const replay = (): void => {
     if (!ctx) return;
     groups.clear();
+    for (const entry of ctx.sessionManager.getBranch()) {
+      if (entry.type === "custom" && entry.customType === SAVED_RUN) {
+        runs.remember(entry.data as Run);
+      }
+    }
     for (const entry of ctx.sessionManager.buildContextEntries()) {
       for (const message of sessionEntryToContextMessages(entry)) {
         groups.message(message);
@@ -103,16 +165,93 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
     ctx?.ui.notify(`Transcript: ${next}`, "info");
   };
 
+  const sources = {
+    git: new Source<Git>(pi.events, "git", render),
+    links: new Source<Links>(pi.events, "links", render),
+    context: new Source<Context>(pi.events, "context", render),
+    quota: new Source<Quota>(pi.events, "quota", render, QUOTA_TIMEOUT_MS),
+    recap: new Source<Recap>(pi.events, "recap", render),
+  };
+  const runs = new Runs(pi.events, render);
+
+  const app: App = {
+    getTheme,
+    config,
+    groups,
+    sources,
+    runs,
+    pending: {},
+    expanded: new Set(),
+    redraw: render,
+    get session() {
+      return ctx;
+    },
+    get working() {
+      return working;
+    },
+    get compacting() {
+      return compacting;
+    },
+    get plugins() {
+      return plugins;
+    },
+    get servers() {
+      return servers;
+    },
+    get actions() {
+      return actions;
+    },
+  };
+
+  const actions = createActions(pi, app, {
+    focusSidebar,
+    focusComposer,
+    newComposer: (host, keys, hint) =>
+      editorTheme && new Composer(host, editorTheme, keys, getTheme, hint),
+  });
+
+  /** Reads settings and folders, so it is done once per session. */
+  const findExtensions = async (session: ExtensionContext): Promise<void> => {
+    const trusted = session.isProjectTrusted();
+    servers = [
+      ...new Set([
+        ...configuredServers(session.cwd, trusted),
+        ...pi.getMcpServers().map(({ name }) => name),
+      ]),
+    ];
+    const found = await findPlugins(session.cwd, trusted);
+    if (ctx !== session) return;
+    plugins = found;
+    render();
+  };
+
+  /** Puts the sidebar in place, also after Pi has dropped it to leave fullscreen. */
+  const dock = (): void => {
+    if (!tui || workspace?.mounted()) return;
+    workspace = mountWorkspace(tui, {
+      app,
+      onSelectTab: (tab) => updateConfig({ tab }),
+      onResize: resizeSidebar,
+      onExit: focusComposer,
+    });
+  };
+
+  const toggleSidebar = (): void => {
+    const show = !canDock();
+    if (show) dock();
+    updateConfig({ sidebar: show });
+  };
+
   const open = (session: ExtensionContext): void => {
     ctx = session;
     lastTheme = session.ui.theme;
 
     session.ui.setHeader(() => EMPTY_HEADER);
     syncThinkingLabel();
-    session.ui.setEditorComponent(
-      (host, editorTheme, keys) =>
-        new Composer(host, editorTheme, keys, getTheme)
-    );
+    session.ui.setEditorComponent((host, theme, keys) => {
+      editorTheme = theme;
+      return (composer = new Composer(host, theme, keys, getTheme));
+    });
     session.ui.setFooter((host, _theme, footerData) => {
       tui = host;
       return new Footer({
@@ -120,22 +259,29 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
         footerData,
         onBranchChange: render,
         onCycleMode: () => setMode(cycle(TRANSCRIPT_MODES, config.mode)),
-        onToggleSidebar: () => updateConfig({ sidebar: !config.sidebar }),
+        onToggleSidebar: toggleSidebar,
         getState: () => ({
           cwd: ctx?.cwd ?? "",
-          modelName: ctx?.model?.name,
-          reasoning: ctx?.model?.reasoning ?? false,
-          thinkingLevel: ctx?.thinkingLevel ?? pi.getThinkingLevel(),
+          modelName: nextModelName(app),
+          reasoning: nextModel(app)?.reasoning ?? false,
+          thinkingLevel: ctx?.thinkingLevel ?? "off",
+          changedFiles: sources.git.data?.repository?.files.length,
           mode: config.mode,
-          sidebarVisible: false,
+          sidebarVisible: canDock(),
         }),
       });
     });
+    dock();
+    runs.open();
+    for (const source of Object.values(sources)) source.open();
     replay();
+    void findExtensions(session).catch(() => {}); // The lists stay empty.
   };
 
   const close = (): void => {
     flushSave();
+    workspace?.undo();
+    workspace = undefined;
     if (ctx) {
       ctx.ui.setHeader(undefined);
       ctx.ui.setFooter(undefined);
@@ -143,7 +289,15 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
       ctx.ui.setHiddenThinkingLabel(undefined);
     }
     groups.clear();
+    runs.close();
+    for (const source of Object.values(sources)) source.close();
+    app.pending = {};
+    app.expanded.clear();
+    composer = undefined;
+    plugins = [];
+    servers = [];
     working = false;
+    compacting = false;
     ctx = undefined;
     tui = undefined;
   };
@@ -152,6 +306,8 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
     groups,
     getMode: () => config.mode,
     onRender: render,
+    onOpenCall: actions.showCall,
+    onOpenThought: actions.showThought,
   };
   pi.registerToolRenderer(createToolRenderer(transcript));
   const drawReport = createReportRenderer(transcript, () => ctx?.cwd ?? "");
@@ -179,8 +335,16 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
   });
 
   pi.registerShortcut("ctrl+shift+i", {
-    description: "Toggle the sidebar",
-    handler: () => updateConfig({ sidebar: !config.sidebar }),
+    description: "Move the keyboard to the sidebar and back",
+    handler: () => (workspace?.tabs.focused ? focusComposer() : focusSidebar()),
+  });
+
+  pi.registerShortcut("ctrl+shift+a", {
+    description: "Search what the agent did",
+    handler: () => {
+      updateConfig({ sidebar: true, tab: Tabs.Activity });
+      focusSidebar();
+    },
   });
 
   pi.on("session_start", (_event, session) => {
@@ -189,14 +353,25 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
   });
   pi.on("session_shutdown", close);
   pi.on("session_tree", replay);
-  pi.on("session_compact", replay);
+  const setCompacting = (now: boolean): void => {
+    compacting = now;
+    render();
+  };
+  pi.on("session_before_compact", () => setCompacting(true));
+  pi.on("session_compact_failed", () => setCompacting(false));
+  pi.on("session_compact", async (_event, session) => {
+    setCompacting(false);
+    replay();
+    if (!working) await applyPending(pi, app, session);
+  });
   pi.on("agent_start", () => {
     working = true;
     render();
   });
-  pi.on("agent_settled", () => {
+  pi.on("agent_settled", async (_event, session) => {
     working = false;
     groups.settle();
+    await applyPending(pi, app, session);
     render();
   });
   pi.on("message_update", ({ assistantMessageEvent: event }) => {

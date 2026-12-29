@@ -47,3 +47,41 @@ export function shortPath(path: string, cwd?: string): string {
     ? `~${path.slice(home.length)}`
     : path;
 }
+
+const isKnown = (value: number | null | undefined): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0;
+
+/** "999", "31.2k", "1M". Unknown is never shown as zero. */
+export function tokens(value: number | null | undefined): string {
+  if (!isKnown(value)) return "-";
+  if (value < 1_000) return String(Math.round(value));
+  const [scaled, unit] =
+    value < 999_500 ? [value / 1_000, "k"] : [value / 1_000_000, "M"];
+  return `${scaled.toFixed(scaled >= 100 ? 0 : 1).replace(/\.0$/, "")}${unit}`;
+}
+
+export function percent(ratio: number | null | undefined, digits = 0): string {
+  return isKnown(ratio) ? `${(ratio * 100).toFixed(digits)}%` : "-";
+}
+
+/** "5:45 PM", with the day when it was not today. */
+export function clock(at: number, now = new Date()): string {
+  const date = new Date(at);
+  const time = date.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return date.toDateString() === now.toDateString()
+    ? time
+    : `${date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, ${time}`;
+}
+
+/** Time left: "44m", "2h 44m", "6.1d". Empty once it has passed. */
+export function until(at: number | undefined, now = Date.now()): string {
+  const minutes = at === undefined ? 0 : Math.ceil((at - now) / 60_000);
+  if (minutes <= 0) return "";
+  if (minutes < 60) return `${minutes}m`;
+  return minutes < 24 * 60
+    ? `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+    : `${(minutes / 60 / 24).toFixed(1)}d`;
+}
