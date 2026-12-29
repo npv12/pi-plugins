@@ -2,6 +2,7 @@ import type {
   ExtensionAPI,
   ExtensionContext,
   KeybindingsManager,
+  ReadonlyFooterDataProvider,
   Theme,
   ThemeBg,
   ThemeColor,
@@ -20,7 +21,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { Composer } from "../src/app/composer.ts";
+import { COMPOSER_SIDE, Composer } from "../src/app/composer.ts";
+import { Footer } from "../src/app/footer.ts";
 import { attachApp } from "../src/app/lifecycle.ts";
 import {
   DEFAULT_CONFIG,
@@ -199,6 +201,80 @@ test("Composer renders a rounded box, preserves CURSOR_MARKER, tints bash mode, 
   assert.ok(bashComposer.render(40)[0]!.includes("<t:bashMode>"));
 });
 
+test("Footer reads branch from footerData, cleans up listener on dispose, drops items when narrow, and handles mode/sidebar clicks", () => {
+  const theme = fakeAnsiTheme();
+  let branch: string | null = "main";
+  let branchListener: (() => void) | undefined;
+  let unsubscribed = false;
+  let branchRenders = 0;
+  let cycled = 0;
+  let toggled = 0;
+
+  const footerData: ReadonlyFooterDataProvider = {
+    getGitBranch: () => branch,
+    getExtensionStatuses: () => new Map(),
+    getAvailableProviderCount: () => 1,
+    onBranchChange: (cb) => {
+      branchListener = cb;
+      return () => {
+        unsubscribed = true;
+      };
+    },
+  };
+
+  const footer = new Footer({
+    getTheme: () => theme,
+    footerData,
+    onBranchChange: () => branchRenders++,
+    onCycleMode: () => cycled++,
+    onToggleSidebar: () => toggled++,
+    getState: () => ({
+      cwd: "/work/my-project",
+      modelName: "claude-sonnet",
+      reasoning: true,
+      thinkingLevel: "high",
+      mode: TranscriptMode.Low,
+      sidebarVisible: false,
+      changedFiles: 3,
+    }),
+  });
+
+  const wide = footer.render(80);
+  assert.equal(wide.length, 1);
+  assert.equal(visibleWidth(wide[0]!), 80);
+  const plainWide = stripTerminalSequences(wide[0]!);
+  assert.ok(plainWide.includes("main"));
+  assert.ok(plainWide.includes("+3"));
+  assert.ok(plainWide.includes("my-project"));
+  assert.ok(plainWide.includes("claude-sonnet"));
+  assert.ok(plainWide.includes("high"));
+  assert.ok(plainWide.includes("low"));
+
+  // Narrow width drops folder/model before branch and mode.
+  const narrow = footer.render(30);
+  assert.equal(visibleWidth(narrow[0]!), 30);
+  const plainNarrow = stripTerminalSequences(narrow[0]!);
+  assert.ok(plainNarrow.includes("main"));
+  assert.ok(!plainNarrow.includes("my-project"));
+  assert.ok(plainNarrow.includes("low"));
+
+  // Branch change event triggers callback; dispose unsubscribes.
+  branch = "feat/ui";
+  branchListener?.();
+  assert.equal(branchRenders, 1);
+  footer.dispose();
+  assert.equal(unsubscribed, true);
+
+  // Re-render at 80 cols so click coordinates match.
+  const line = stripTerminalSequences(footer.render(80)[0]!);
+  assert.equal(footer.handleMouse(mouse({ x: 5, width: 80 })), undefined);
+  const modeX = line.indexOf("low");
+  footer.handleMouse(mouse({ x: modeX, width: 80 }));
+  assert.equal(cycled, 1);
+  footer.handleMouse(mouse({ x: 80 - COMPOSER_SIDE - 1, width: 80 }));
+  assert.equal(toggled, 1);
+});
+
 test("attachApp tracks live theme switches, flushes pending config save, and restores UI hooks on close", () => {
   const dir = mkdtempSync(join(tmpdir(), "pi-sano-shell-"));
   try {
@@ -226,8 +302,8 @@ test("attachApp tracks live theme switches, flushes pending config save, and res
     attachApp(pi, { configPath });
 
     let currentTheme = fakeTheme("v1");
-    let editorFactory:
-      | ((tui: TUI, theme: EditorTheme, keys: KeybindingsManager) => Composer)
+    let footerFactory:
+      | ((tui: TUI, theme: Theme, data: ReadonlyFooterDataProvider) => Footer)
       | undefined;
     const restored: string[] = [];
 
@@ -242,42 +318,53 @@ test("attachApp tracks live theme switches, flushes pending config save, and res
         setHeader: (fn: unknown) => {
           if (fn === undefined) restored.push("header");
         },
+        setFooter: (fn: unknown) => {
+          if (fn === undefined) restored.push("footer");
+          else footerFactory = fn as typeof footerFactory;
+        },
         setEditorComponent: (fn: unknown) => {
           if (fn === undefined) restored.push("editor");
-          else editorFactory = fn as typeof editorFactory;
         },
       },
     } as unknown as ExtensionContext;
 
+    let renders = 0;
     const fakeTui = {
-      requestRender() {},
+      requestRender: () => renders++,
       terminal: { columns: 120, rows: 40 },
     } as unknown as TUI;
+    const footerData: ReadonlyFooterDataProvider = {
+      getGitBranch: () => "main",
+      getExtensionStatuses: () => new Map(),
+      getAvailableProviderCount: () => 1,
+      onBranchChange: () => () => {},
+    };
 
     handlers.get("session_start")?.({}, session);
-    const composer = editorFactory!(
-      fakeTui,
-      {} as EditorTheme,
-      {} as KeybindingsManager
-    );
+    const footer = footerFactory!(fakeTui, currentTheme, footerData);
 
-    // Live theme switch immediately reflected in the composer.
-    assert.ok(composer.render(80)[0]!.includes("<v1:"));
+    // Live theme switch immediately reflected in Footer output.
+    assert.ok(footer.render(80)[0]!.includes("<v1:"));
     currentTheme = fakeTheme("v2");
-    assert.ok(composer.render(80)[0]!.includes("<v2:"));
+    assert.ok(footer.render(80)[0]!.includes("<v2:"));
+
+    // Model select triggers render.
+    const before = renders;
+    handlers.get("model_select")?.({}, session);
+    assert.equal(renders, before + 1);
 
     // Shortcut queues debounced config save; shutdown flushes it immediately and restores UI hooks.
     shortcuts.get("ctrl+shift+v")?.();
     handlers.get("session_shutdown")?.({}, session);
 
-    assert.deepEqual(restored.sort(), ["editor", "header"]);
+    assert.deepEqual(restored.sort(), ["editor", "footer", "header"]);
     const persisted = JSON.parse(readFileSync(configPath, "utf8")) as {
       mode: string;
     };
     assert.equal(persisted.mode, TranscriptMode.Medium);
 
     // Rendering after close falls back to lastTheme without crashing.
-    assert.ok(composer.render(80)[0]!.includes("<v2:"));
+    assert.ok(footer.render(80)[0]!.includes("<v2:"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
