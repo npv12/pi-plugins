@@ -1,37 +1,53 @@
 # pi-plugins
 
-Local Pi Coding Agent plugins, kept in their own git repository.
+Plugins for the Pi coding agent. Each folder is a Pi package of its own, with its own README.
 
-Each subdirectory is a self-contained Pi package.
+## Ours
 
-- `pi-quiet/` — Quiet fullscreen UI extension (Phase 1, UI-only).
+| Plugin | Does |
+|---|---|
+| `pi-sano` | The whole UI: text box, footer, tool calls in the chat, sidebar and popups. The only one that draws anything |
+| `pi-context` | What fills the context window, and tokens, cache, speed and cost |
+| `pi-git` | Branch, uncommitted files and their diffs |
+| `pi-links` | GitHub, Jira, Linear and Notion links from the conversation |
+| `pi-recap` | A one-sentence recap of what the agent has been doing |
+| `pi-quota` | What is left of each provider's plan |
+| `pi-memory` | Memory across sessions in Markdown files: a `memory` tool, and the profile files in the system prompt |
 
-## Layout
+`pi-context`, `pi-git`, `pi-links`, `pi-recap` and `pi-quota` have no UI and tell the model nothing. They serve plain data over Pi's event bus, described in each `src/api.ts`. `pi-sano` shows it, and hides the section of a plugin that is not installed.
 
-```text
-pi-plugins/
-└── pi-quiet/
-    ├── package.json        # Pi package manifest
-    ├── src/                # Extension source
-    ├── themes/             # Bundled Pi theme(s)
-    └── test/               # Node unit tests
-```
+## Other people's
 
-## Using a plugin with Pi
+They are Git submodules, pinned to a commit.
 
-Dotfiles linking (`common/link.sh`) links each plugin directory into
-`~/.pi/agent/extensions/<plugin>`. Pi auto-discovers `package.json` in that
-directory.
+| Plugin | Does |
+|---|---|
+| [`pi-claude-code`](https://github.com/earendil-works/pi-claude-code) | Claude models on a Pro or Max plan, through the Claude CLI |
+| [`pi-subagents`](https://github.com/tintinweb/pi-subagents) | Subagents. Its agents and settings are in dotfiles, in `common/pi/` |
 
-Manual one-off:
+To move one to another release:
 
 ```sh
-pi -e ~/dotfiles/pi-plugins/pi-quiet
+git -C pi-subagents fetch --tags
+git -C pi-subagents checkout v0.28.0 # The release you want.
+~/dotfiles/common/link.sh            # Installs what it depends on.
+git commit -m "chore: update pi-subagents" pi-subagents
 ```
 
-## Conventions
+## Install
 
-- Keep plugins UI-only unless a model-facing capability is deliberate and documented.
-- Prefer public Pi extension APIs; document any fullscreen layout hooks used.
-- No runtime dependencies unless necessary; use Pi-supplied packages as peer deps.
-- Run unit tests before committing: `node --experimental-strip-types --test test/*.test.ts`.
+```sh
+git submodule update --init
+~/dotfiles/common/link.sh
+```
+
+`link.sh` links each plugin into `~/.pi/agent/extensions`, where Pi finds it, and installs what `pi-quota` and `pi-subagents` depend on. A new plugin needs a line there. After a change, type `/reload` in Pi.
+
+To try one without linking it: `pi -e ./pi-sano`.
+
+## Working on them
+
+- Only `pi-sano` draws, and it adds nothing to the model's context. Only `pi-memory` has a tool.
+- Prefer Pi's public extension API. What relies on its private code is in `pi-sano/src/host`.
+- Avoid runtime dependencies. Pi's own packages are peer dependencies.
+- Run `npm test` in the plugin's folder before committing. The tests expect Pi from Homebrew.
