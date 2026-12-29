@@ -296,6 +296,10 @@ test("attachApp tracks live theme switches, flushes pending config save, and res
       registerShortcut: (key: string, opts: { handler: () => void }) => {
         shortcuts.set(key, opts.handler);
       },
+      registerCommand: () => {},
+      registerToolRenderer: () => {},
+      registerMarkdownTransformer: () => {},
+      getSettings: () => ({ hideThinkingBlock: false }),
       getThinkingLevel: () => "off",
     } as unknown as ExtensionAPI;
 
@@ -311,10 +315,12 @@ test("attachApp tracks live theme switches, flushes pending config save, and res
       mode: "tui",
       cwd: "/work/app",
       model: { name: "test-model", reasoning: false },
+      sessionManager: { buildContextEntries: () => [] },
       ui: {
         get theme() {
           return currentTheme;
         },
+        notify: () => {},
         setHeader: (fn: unknown) => {
           if (fn === undefined) restored.push("header");
         },
@@ -325,11 +331,15 @@ test("attachApp tracks live theme switches, flushes pending config save, and res
         setEditorComponent: (fn: unknown) => {
           if (fn === undefined) restored.push("editor");
         },
+        setHiddenThinkingLabel: (label: unknown) => {
+          if (label === undefined) restored.push("thinking");
+        },
       },
     } as unknown as ExtensionContext;
 
     let renders = 0;
     const fakeTui = {
+      invalidate() {},
       requestRender: () => renders++,
       terminal: { columns: 120, rows: 40 },
     } as unknown as TUI;
@@ -357,7 +367,12 @@ test("attachApp tracks live theme switches, flushes pending config save, and res
     shortcuts.get("ctrl+shift+v")?.();
     handlers.get("session_shutdown")?.({}, session);
 
-    assert.deepEqual(restored.sort(), ["editor", "footer", "header"]);
+    assert.deepEqual(restored.sort(), [
+      "editor",
+      "footer",
+      "header",
+      "thinking",
+    ]);
     const persisted = JSON.parse(readFileSync(configPath, "utf8")) as {
       mode: string;
     };
@@ -368,4 +383,24 @@ test("attachApp tracks live theme switches, flushes pending config save, and res
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("your messages are quoted on screen, which draws the bar beside every line", () => {
+  let draw: ((text: string) => string) | undefined;
+  let types: unknown;
+  const pi = new Proxy(
+    {
+      registerMarkdownTransformer: (
+        fn: (text: string) => string,
+        options: { messageTypes: string[] }
+      ) => {
+        draw = fn;
+        types = options.messageTypes;
+      },
+    },
+    { get: (known, key) => Reflect.get(known, key) ?? (() => {}) }
+  ) as unknown as ExtensionAPI;
+  attachApp(pi, { configPath: join(tmpdir(), "pi-sano-unused.json") });
+  assert.equal(draw!("one\n\ntwo"), "> one\n> \n> two");
+  assert.deepEqual(types, ["user"]);
 });
