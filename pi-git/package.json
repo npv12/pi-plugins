@@ -1,0 +1,20 @@
+{
+  "name": "pi-git",
+  "version": "0.1.0",
+  "description": "Branch, uncommitted files and their diffs, for other Pi extensions to show. No UI, no tools.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": ["pi-package", "pi-extension", "pi-coding-agent", "git"],
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/*.test.ts"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": { "optional": true }
+  }
+}
