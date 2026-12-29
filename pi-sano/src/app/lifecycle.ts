@@ -1,6 +1,7 @@
 import {
   type ExtensionAPI,
   type ExtensionContext,
+  type Theme,
   getAgentDir,
 } from "@earendil-works/pi-coding-agent";
 import { join } from "node:path";
@@ -12,6 +13,7 @@ import {
   loadConfig,
   saveConfig,
 } from "../core/config.ts";
+import { Composer } from "./composer.ts";
 
 const SAVE_DELAY_MS = 300;
 const EMPTY_HEADER = { render: () => [] as string[], invalidate() {} };
@@ -25,7 +27,15 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
   const config = loadConfig(configPath);
 
   let ctx: ExtensionContext | undefined;
+  let lastTheme: Theme | undefined;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const getTheme = (): Theme => {
+    const active = ctx?.ui.theme ?? lastTheme;
+    if (!active) throw new Error("Theme requested before session opened.");
+    lastTheme = active;
+    return active;
+  };
 
   const flushSave = (): void => {
     if (!saveTimer) return;
@@ -45,14 +55,20 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
 
   const open = (session: ExtensionContext): void => {
     ctx = session;
+    lastTheme = session.ui.theme;
 
     session.ui.setHeader(() => EMPTY_HEADER);
+    session.ui.setEditorComponent(
+      (host, editorTheme, keys) =>
+        new Composer(host, editorTheme, keys, getTheme)
+    );
   };
 
   const close = (): void => {
     flushSave();
     if (ctx) {
       ctx.ui.setHeader(undefined);
+      ctx.ui.setEditorComponent(undefined);
     }
     ctx = undefined;
   };
