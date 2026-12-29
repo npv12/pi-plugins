@@ -25,11 +25,8 @@ import {
   saveConfig,
   sidebarColumns,
 } from "../core/config.ts";
-import {
-  type Plugin,
-  configuredServers,
-  findPlugins,
-} from "../data/plugins.ts";
+import { type Plugin, findPlugins } from "../data/plugins.ts";
+import { Servers } from "../data/servers.ts";
 import { Source } from "../data/source.ts";
 import {
   type Run,
@@ -75,7 +72,6 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
   let working = false;
   let compacting = false;
   let plugins: readonly Plugin[] = [];
-  let servers: readonly string[] = [];
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
   const getTheme = (): Theme => {
@@ -177,6 +173,7 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
     caffeinate: new Source<Caffeinate>(pi.events, "caffeinate", render),
   };
   const runs = new Runs(pi.events, render);
+  const servers = new Servers(pi, render);
 
   const app: App = {
     getTheme,
@@ -184,6 +181,7 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
     groups,
     sources,
     runs,
+    servers,
     pending: {},
     expanded: new Set(),
     redraw: render,
@@ -199,9 +197,6 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
     get plugins() {
       return plugins;
     },
-    get servers() {
-      return servers;
-    },
     get actions() {
       return actions;
     },
@@ -216,14 +211,7 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
 
   /** Reads settings and folders, so it is done once per session. */
   const findExtensions = async (session: ExtensionContext): Promise<void> => {
-    const trusted = session.isProjectTrusted();
-    servers = [
-      ...new Set([
-        ...configuredServers(session.cwd, trusted),
-        ...pi.getMcpServers().map(({ name }) => name),
-      ]),
-    ];
-    const found = await findPlugins(session.cwd, trusted);
+    const found = await findPlugins(session.cwd, session.isProjectTrusted());
     if (ctx !== session) return;
     plugins = found;
     render();
@@ -279,9 +267,10 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
     });
     dock();
     runs.open();
+    servers.open(session);
     for (const source of Object.values(sources)) source.open();
     replay();
-    void findExtensions(session).catch(() => {}); // The lists stay empty.
+    void findExtensions(session).catch(() => {}); // The list stays empty.
   };
 
   const close = (): void => {
@@ -296,12 +285,12 @@ export function attachApp(pi: ExtensionAPI, options: AppOptions = {}): void {
     }
     groups.clear();
     runs.close();
+    servers.close();
     for (const source of Object.values(sources)) source.close();
     app.pending = {};
     app.expanded.clear();
     composer = undefined;
     plugins = [];
-    servers = [];
     working = false;
     compacting = false;
     ctx = undefined;

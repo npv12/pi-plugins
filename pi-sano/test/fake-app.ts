@@ -92,6 +92,8 @@ export function openApp({
     {
       events: bus,
       getMcpServers: () => [],
+      getPendingNamespaces: () => [],
+      getAllTools: () => [],
       exec: async (command: string, args: string[]) => {
         did.push([command, ...args]);
         return { code: 0, stdout: "", stderr: "" };

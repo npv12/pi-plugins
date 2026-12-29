@@ -6,7 +6,7 @@ A calm fullscreen UI for [Pi](https://pi.dev). It is the only plugin here that d
 - **Sidebar** with three tabs. Drag its left edge to resize it. It hides below 96 columns.
   - **Overview:** context with speed and cost, model, quota, subagents and shells.
   - **Activity:** the recap, then what was done for each prompt. Type to search names, paths, commands and output. "failed" finds failures.
-  - **Resources:** links, loaded skills and MCP servers. **More details** opens the changed files, instruction files and plugins.
+  - **Resources:** links, loaded skills, and MCP servers with their state. **More details** opens the changed files, instruction files and plugins.
 - **Subagents** open over the whole screen, with a box to steer them.
 - **Shells** in the background open in a popup with their output and a Stop button.
 - **Footer:** click the eye for the transcript, the cup to keep the Mac awake, and the last icon for the sidebar.

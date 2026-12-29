@@ -86,15 +86,6 @@ export function skillsSection(app: App): Element {
   });
 }
 
-export function serversSection(app: App): Element {
-  return listSection<string>(app, {
-    title: "MCP servers",
-    empty: "None configured",
-    getItems: () => app.servers,
-    drawItem: (name) => ({ lines: [app.getTheme().fg(Fg.Muted, name)] }),
-  });
-}
-
 /** Opens the changes, instructions and plugins. */
 export const moreDetailsButton = ({ getTheme, actions }: App): Element =>
   new Button(getTheme, {

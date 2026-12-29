@@ -10,6 +10,7 @@ import type { Recap } from "../../../pi-recap/src/api.ts";
 import type { Shells } from "../../../pi-shells/src/api.ts";
 import type { Config } from "../core/config.ts";
 import type { Plugin } from "../data/plugins.ts";
+import type { Servers } from "../data/servers.ts";
 import type { Source } from "../data/source.ts";
 import { plainModelName } from "../integrations/pi-claude-code.ts";
 import type { Runs } from "../integrations/pi-subagents/runs.ts";
@@ -44,7 +45,7 @@ export interface App {
   readonly runs: Runs;
   /** Extensions added to Pi. */
   readonly plugins: readonly Plugin[];
-  readonly servers: readonly string[];
+  readonly servers: Servers;
   readonly working: boolean;
   readonly compacting: boolean;
   pending: Pending;

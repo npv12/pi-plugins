@@ -310,6 +310,8 @@ test("attachApp tracks live theme switches, flushes pending config save, and res
       },
       events: { on: () => () => {}, emit: () => {} },
       getMcpServers: () => [],
+      getPendingNamespaces: () => [],
+      getAllTools: () => [],
       registerCommand: () => {},
       registerToolRenderer: () => {},
       registerMarkdownTransformer: () => {},

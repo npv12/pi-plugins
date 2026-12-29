@@ -57,26 +57,3 @@ function describe(root: string): Plugin {
     readme: read("README.md"),
   };
 }
-
-/** Names of the MCP servers in Pi's own settings files. Pi tells extensions only about servers that extensions added. */
-export function configuredServers(
-  cwd: string,
-  projectTrusted: boolean
-): string[] {
-  const files = [
-    join(getAgentDir(), "mcp.json"),
-    ...(projectTrusted ? [join(cwd, ".pi", "mcp.json")] : []),
-  ];
-  return [...new Set(files.flatMap(serversIn))].sort();
-}
-
-function serversIn(file: string): string[] {
-  try {
-    const { mcpServers = {} } = JSON.parse(readFileSync(file, "utf8")) as {
-      mcpServers?: object;
-    };
-    return Object.keys(mcpServers);
-  } catch {
-    return []; // Most projects have none.
-  }
-}

@@ -416,6 +416,8 @@ test("calls after a compaction in the middle of a run stay visible", () => {
       getThinkingLevel: () => "off",
       events: { on: () => () => {}, emit: () => {} },
       getMcpServers: () => [],
+      getPendingNamespaces: () => [],
+      getAllTools: () => [],
     },
     { get: (known, key) => Reflect.get(known, key) ?? (() => {}) }
   ) as unknown as ExtensionAPI;

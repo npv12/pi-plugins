@@ -9,9 +9,9 @@ import { quotaSection } from "./sections/quota.ts";
 import {
   linksSection,
   moreDetailsButton,
-  serversSection,
   skillsSection,
 } from "./sections/resources.ts";
+import { serversSection } from "./sections/servers.ts";
 import { shellsSection } from "./sections/shells.ts";
 import { subagentsSection } from "./sections/subagents.ts";
 
