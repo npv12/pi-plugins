@@ -1,0 +1,20 @@
+{
+  "name": "pi-caffeinate",
+  "version": "0.1.0",
+  "description": "Keeps the Mac awake while Pi is open, for other Pi extensions to switch on and off. No UI, no tools.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": ["pi-package", "pi-extension", "pi-coding-agent", "caffeinate"],
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/*.test.ts"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": { "optional": true }
+  }
+}
