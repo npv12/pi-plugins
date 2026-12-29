@@ -70,7 +70,7 @@ export function helloSection({ getTheme }: App): Element {
 }
 ```
 
-`npm test` runs the tests.
+`npm test` runs the tests, and `npm run typecheck` checks the types, also those of the other plugins it uses.
 
 ## Limits
 
