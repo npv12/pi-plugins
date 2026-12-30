@@ -1,0 +1,20 @@
+{
+  "name": "pi-mcp-local",
+  "version": "0.1.0",
+  "description": "Loads untracked project-local MCP servers from .pi/mcp.local.json via Pi's registerMcpServer API. No UI, no tools.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": ["pi-package", "pi-extension", "pi-coding-agent", "mcp"],
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/*.test.ts"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": { "optional": true }
+  }
+}

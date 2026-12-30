@@ -16,6 +16,7 @@ Plugins for the Pi coding agent. Each folder is a Pi package of its own, with it
 | `pi-stash` | Puts what you typed aside, and brings it back |
 | `pi-caffeinate` | Keeps the Mac awake |
 | `pi-btw` | Parallel side conversation with follow-ups and read-only repo tools |
+| `pi-mcp-local` | Loads untracked per-project MCP servers from `.pi/mcp.local.json` |
 | `pi-memory` | Memory across sessions in Markdown files: a `memory` tool, and the profile files in the system prompt |
 
 `pi-context`, `pi-git`, `pi-links`, `pi-recap`, `pi-quota`, `pi-caffeinate` and `pi-btw` have no UI and tell the model nothing. They and `pi-shells` serve plain data over Pi's event bus, described in each `src/api.ts`. `pi-sano` shows it, and hides the section of a plugin that is not installed.
